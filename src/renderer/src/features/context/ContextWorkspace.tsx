@@ -48,7 +48,6 @@ export function ContextWorkspace() {
   const items = useMemo(
     () =>
       collectContextItems({
-        notes: review.notes,
         screenshots: screenshots.map((shot) => ({ ...shot, ocr: ocr[shot.id] })),
         pages: pages.map((page) => ({
           id: page.id,
@@ -69,7 +68,7 @@ export function ContextWorkspace() {
         excluded: review.excluded,
         optedIn: review.optedIn,
       }),
-    [review.notes, review.excluded, review.optedIn, screenshots, ocr, pages, network, textOf],
+    [review.excluded, review.optedIn, screenshots, ocr, pages, network, textOf],
   );
 
   const rendered = useMemo(
@@ -87,7 +86,7 @@ export function ContextWorkspace() {
   const isStale =
     edit !== null && withoutTimestamp(edit.basedOn) !== withoutTimestamp(rendered.markdown);
   const nothingIncluded = rendered.privacy.included === 0;
-  const hasSources = items.some((item) => item.source !== 'note');
+  const hasSources = items.length > 0;
   const packageText = edit ? edit.text : rendered.markdown;
 
   /** The text that leaves the app. Edited text is cleaned again: the user may type anything. */
@@ -208,9 +207,6 @@ export function ContextWorkspace() {
             onHideEmails={setHideEmails}
           />
 
-          {!groups.some((group) => group.source === 'note') && (
-            <ContextGroupBlock group={{ source: 'note', label: 'Your notes', items: [] }} />
-          )}
           {groups.map((group) => (
             <ContextGroupBlock key={group.source} group={group} />
           ))}

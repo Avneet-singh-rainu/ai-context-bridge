@@ -41,7 +41,6 @@ export function ViewSwitcher() {
 
   const counts = useMemo(() => {
     const contextIds = [
-      ...review.notes.filter((note) => note.text.trim() !== '').map((note) => `note:${note.id}`),
       ...screenshots.map((shot) => `screenshot:${shot.id}`),
       ...pages.map((page) => `page:${page.id}`),
     ];
@@ -51,7 +50,7 @@ export function ViewSwitcher() {
     return { screenshots: screenshots.length, context: included } as Partial<
       Record<ViewId, number>
     >;
-  }, [review.notes, review.excluded, review.optedIn, screenshots, pages, network.entries]);
+  }, [review.excluded, review.optedIn, screenshots, pages, network.entries]);
 
   return (
     <nav className="view-switcher" aria-label="Views">

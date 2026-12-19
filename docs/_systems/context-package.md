@@ -8,18 +8,16 @@ closes. The model is `src/renderer/src/features/context/context-model.ts`, the r
 ## Unified model
 
 - Each source keeps its own store: screenshots and OCR text (`ScreenshotsProvider`), browser
-  pages (`PageContentProvider`), recorded network responses (`NetworkProvider`, mirroring main),
-  and user notes (`ContextReviewProvider`).
+  pages (`PageContentProvider`), and recorded network responses (`NetworkProvider`, mirroring main).
 - `collectContextItems` turns them into one ordered list of context items, each with an id
-  (`<source>:<store id>`), a source, and an included flag: notes, then screenshots, then pages,
-  then network responses.
-- `groupItems` groups the list by source in a fixed order (notes, screenshots, pages, network,
-  tooltips) and skips empty groups. The tooltip source is reserved and has no items yet.
-- Network is an opt-in source (`OPT_IN_SOURCES`): its items start left out and are included only
-  when their id is in `optedIn`. Every other source starts included and is left out through
+  (`<source>:<store id>`), a source, and an included flag: screenshots, then pages, then network
+  responses.
+- `groupItems` groups the list by source in a fixed order (screenshots, pages, network, tooltips)
+  and skips empty groups. The tooltip source is reserved and has no items yet.
+- Network is an opt-in source (`OPT_IN_SOURCES`): network items start left out and are included only
+  when the item id is in `optedIn`. Every other source starts included and is left out through
   `excluded`.
-- `ContextReviewProvider` holds only review state: left-out item ids, opted-in item ids, notes,
-  export mode
+- `ContextReviewProvider` holds only review state: left-out item ids, opted-in item ids, export mode
   (detailed or compact), the Hide email addresses option, and an edited copy of the package.
 
 ## Review
@@ -33,8 +31,6 @@ closes. The model is `src/renderer/src/features/context/context-model.ts`, the r
 - **Network data** boxes show method, path, status, host, content type, merged calls, size before
   and after pruning, and query key names; the kept text is editable with Restore, and the group
   has **Clear all**. See [Browser capture](./browser-capture.md).
-- **Your notes** is always shown, with Add note. Notes go into the package as written, unfenced,
-  because they are the user's own instructions.
 - **Edit package text** turns the preview into an editable copy that no longer follows the
   sources. If sources or options change afterwards, a banner says so and **Regenerate** drops the
   edits. The "Created" line is ignored when checking for changes.
@@ -43,8 +39,8 @@ closes. The model is `src/renderer/src/features/context/context-model.ts`, the r
 ## Privacy
 
 - `renderContextPackage` runs `redactSecrets` on every included text: OCR text, page content,
-  selected text, network responses, and notes. Page text and network bodies were already
-  redacted in main; both counts are added together.
+  selected text, and network responses. Page text and network bodies were already redacted in main;
+  both counts are added together.
 - Email addresses are counted in all included text and replaced with `[email hidden]` while
   **Hide email addresses** is on (the default).
 - Edited package text is redacted again when it is copied or saved, and the notice says how many
@@ -64,8 +60,7 @@ closes. The model is `src/renderer/src/features/context/context-model.ts`, the r
 2. `## Capture information` - created time, included screenshot, page, and network response
    counts, how many items
    were left out, which OCR engines ran, and "No AI service was used."
-3. `## User notes` - included notes, when any have text.
-4. `## Screenshots` - one `### Screenshot N` per included screenshot (numbered without gaps),
+3. `## Screenshots` - one `### Screenshot N` per included screenshot (numbered without gaps),
    with image size and format, source page for captures, text source, notes about redactions
    and hidden emails, and the text in a fenced `text` block.
 5. `## Browser pages` - one `### Page N` per included page with URL, extraction time, size,
@@ -83,7 +78,7 @@ When nothing is included, the package says "Nothing is included." and Copy and S
 
 ## Compact package
 
-`# Context Package`, user notes, then `## Screenshot N`, `## Page N`, and
+`# Context Package`, then `## Screenshot N`, `## Page N`, and
 `## Response N: METHOD endpoint (status)` sections with only the text (and the source URL for
 pages), and one closing `Sources:` line with counts, OCR engines,
 and whether secrets were redacted or emails hidden. No capture information, missing list, or
