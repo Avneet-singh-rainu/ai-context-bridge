@@ -19,17 +19,23 @@ Network capture is designed but not built yet.
 
 - Windows 10 or 11
 - Node.js 22.12 or newer (with npm)
+- Git
 
-## Setup and run
-
-Run these commands inside the `ai-context-bridge` folder:
+## Install (from source)
 
 ```powershell
+git clone https://github.com/Avneet-singh-rainu/ai-context-bridge.git
+cd ai-context-bridge\ai-context-bridge
 npm install
+```
+
+## Run
+
+```powershell
 npm run dev
 ```
 
-`npm run dev` starts the app in development mode.
+`npm run dev` starts the desktop app in development mode.
 
 If `npm run dev` fails with an "Electron uninstall" message, run this once, then start again:
 
@@ -37,6 +43,14 @@ If `npm run dev` fails with an "Electron uninstall" message, run this once, then
 node node_modules/electron/install.js
 npm run dev
 ```
+
+## Build a Windows installer (optional)
+
+```powershell
+npm run dist
+```
+
+This creates an NSIS installer in `dist/`.
 
 ## Other commands
 
