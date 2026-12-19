@@ -96,3 +96,4 @@ tests/                 Unit and integration tests
 - [Task index](./docs/README.md)
 - [Context package](./docs/_systems/context-package.md)
 - [OCR](./docs/_systems/ocr.md)
+Each task's status is in the [task index](./docs/README.md). System design is in [ARCHITECTURE.md](./docs/ARCHITECTURE.md), and setup is in [DEVELOPMENT.md](./docs/DEVELOPMENT.md).
