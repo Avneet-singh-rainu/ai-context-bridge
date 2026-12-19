@@ -22,7 +22,8 @@ export type OcrAction =
   | { type: 'fail'; id: string; error: string }
   | { type: 'edit'; id: string; text: string }
   | { type: 'restore'; id: string }
-  | { type: 'forget'; id: string };
+  | { type: 'forget'; id: string }
+  | { type: 'clear' };
 
 /** A screenshot needs OCR when it has never run or the last run failed. */
 export function needsExtraction(entry: OcrEntry | undefined): boolean {
@@ -30,6 +31,7 @@ export function needsExtraction(entry: OcrEntry | undefined): boolean {
 }
 
 export function ocrReducer(state: OcrState, action: OcrAction): OcrState {
+  if (action.type === 'clear') return Object.keys(state).length === 0 ? state : {};
   const current = state[action.id];
   switch (action.type) {
     case 'start':

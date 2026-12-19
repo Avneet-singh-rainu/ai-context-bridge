@@ -451,6 +451,17 @@ export function navigate(input: unknown): NavigateResponse {
   return { ok: true, url: address.url };
 }
 
+/** Opens a new tab at the given address and makes the new tab active. */
+export function openTabUrl(input: unknown): NavigateResponse {
+  if (typeof input !== 'string' || input.length > MAX_ADDRESS_LENGTH) {
+    return { ok: false, error: 'The address is not valid.' };
+  }
+  const address = parseAddress(input);
+  if (!address.ok) return address;
+  openTab(address.url);
+  return { ok: true, url: address.url };
+}
+
 export function newTab(): void {
   openTab();
 }

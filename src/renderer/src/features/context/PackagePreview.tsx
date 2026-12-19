@@ -1,7 +1,7 @@
 import { Check, Pencil, RefreshCw, TriangleExclamationPoint } from 'lucide-react';
+import { approxTokens } from '../capture/capture-package';
 
-/** Rough token count for chat context limits: about four characters per token in English. */
-export const approxTokens = (text: string) => Math.ceil(text.length / 4);
+export { approxTokens };
 
 /**
  * The package as it will be copied or saved. Generated from the sources until the user chooses

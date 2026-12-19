@@ -12,6 +12,8 @@ export const IPC_CHANNELS = {
   browserNavigate: 'browser:navigate',
   browserCommand: 'browser:command',
   browserNewTab: 'browser:new-tab',
+  /** Opens a new tab at an http or https address. */
+  browserOpenTab: 'browser:open-tab',
   browserCloseTab: 'browser:close-tab',
   browserSelectTab: 'browser:select-tab',
   browserSetBounds: 'browser:set-bounds',
@@ -163,6 +165,8 @@ export interface BridgeApi {
   browserCommand(command: BrowserCommand): Promise<void>;
   /** Opens an empty tab and makes it active. */
   browserNewTab(): Promise<void>;
+  /** Opens a new tab at the given URL (http or https only). */
+  browserOpenTab(input: string): Promise<NavigateResponse>;
   /** Closes the given tab, or the active tab when no id is supplied. */
   browserCloseTab(id?: string): Promise<void>;
   /** Makes an existing tab active. */

@@ -16,6 +16,7 @@ const bridge: BridgeApi = {
   browserNavigate: (input) => ipcRenderer.invoke(IPC_CHANNELS.browserNavigate, input),
   browserCommand: (command) => ipcRenderer.invoke(IPC_CHANNELS.browserCommand, command),
   browserNewTab: () => ipcRenderer.invoke(IPC_CHANNELS.browserNewTab),
+  browserOpenTab: (input) => ipcRenderer.invoke(IPC_CHANNELS.browserOpenTab, input),
   browserCloseTab: (id) => ipcRenderer.invoke(IPC_CHANNELS.browserCloseTab, id),
   browserSelectTab: (id) => ipcRenderer.invoke(IPC_CHANNELS.browserSelectTab, id),
   browserSetBounds: (bounds) => ipcRenderer.send(IPC_CHANNELS.browserSetBounds, bounds),

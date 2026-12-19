@@ -22,6 +22,8 @@ interface ScreenshotsContextValue {
   addCapture: (file: File, source: ScreenshotSource) => Promise<ImportResult | null>;
   remove: (id: string) => void;
   move: (id: string, toIndex: number) => void;
+  /** Removes every imported and captured screenshot. */
+  clear: () => void;
   /** OCR results by screenshot id. */
   ocr: OcrState;
   extracting: boolean;
@@ -88,6 +90,8 @@ export function ScreenshotsProvider({ children }: { children: ReactNode }) {
       try {
         const result = await importScreenshots(files, screenshotsRef.current);
         const added = source ? result.added.map((shot) => ({ ...shot, source })) : result.added;
+        // Keep the ref current right away: callers start OCR or extraction before React re-renders.
+        screenshotsRef.current = reducer(screenshotsRef.current, { type: 'add', items: added });
         dispatch({ type: 'add', items: added });
         const final = { ...result, added };
         setLastImport(final);
@@ -154,9 +158,14 @@ export function ScreenshotsProvider({ children }: { children: ReactNode }) {
 
   const recognizeOne = useCallback(
     async (id: string) => {
-      if (extractingRef.current) return;
+      if (!screenshotsRef.current.some((shot) => shot.id === id)) return;
+      // A bulk run owns OCR right now; wait for it so a fresh capture still gets its text.
+      while (extractingRef.current) {
+        await new Promise((resolve) => setTimeout(resolve, 120));
+      }
+      if (!needsExtraction(ocrRef.current[id])) return;
       const screenshot = screenshotsRef.current.find((shot) => shot.id === id);
-      if (!screenshot || !needsExtraction(ocrRef.current[id])) return;
+      if (!screenshot) return;
       extractingRef.current = true;
       setExtracting(true);
       try {
@@ -170,13 +179,19 @@ export function ScreenshotsProvider({ children }: { children: ReactNode }) {
   );
 
   const remove = useCallback((id: string) => {
+    screenshotsRef.current = reducer(screenshotsRef.current, { type: 'remove', id });
     dispatch({ type: 'remove', id });
     dispatchOcr({ type: 'forget', id });
   }, []);
-  const move = useCallback(
-    (id: string, toIndex: number) => dispatch({ type: 'move', id, toIndex }),
-    [],
-  );
+  const clear = useCallback(() => {
+    screenshotsRef.current = reducer(screenshotsRef.current, { type: 'clear' });
+    dispatch({ type: 'clear' });
+    dispatchOcr({ type: 'clear' });
+  }, []);
+  const move = useCallback((id: string, toIndex: number) => {
+    screenshotsRef.current = reducer(screenshotsRef.current, { type: 'move', id, toIndex });
+    dispatch({ type: 'move', id, toIndex });
+  }, []);
   const editText = useCallback(
     (id: string, text: string) => dispatchOcr({ type: 'edit', id, text }),
     [],
@@ -191,6 +206,7 @@ export function ScreenshotsProvider({ children }: { children: ReactNode }) {
       addFiles,
       addCapture,
       remove,
+      clear,
       move,
       ocr,
       extracting,
@@ -207,6 +223,7 @@ export function ScreenshotsProvider({ children }: { children: ReactNode }) {
       addFiles,
       addCapture,
       remove,
+      clear,
       move,
       ocr,
       extracting,
