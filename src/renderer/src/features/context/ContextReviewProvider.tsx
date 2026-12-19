@@ -4,9 +4,6 @@ import { type ExportMode, INITIAL_REVIEW, type ReviewState, reviewReducer } from
 interface ContextReviewValue {
   review: ReviewState;
   setIncluded: (ids: readonly string[], included: boolean) => void;
-  addNote: () => void;
-  editNote: (id: string, text: string) => void;
-  removeNote: (id: string) => void;
   setMode: (mode: ExportMode) => void;
   setHideEmails: (hide: boolean) => void;
   startEdit: (generated: string) => void;
@@ -16,9 +13,7 @@ interface ContextReviewValue {
 
 const ContextReviewContext = createContext<ContextReviewValue | null>(null);
 
-let noteCounter = 0;
-
-/** Review state above the workspaces, so left-out items, notes, and edits survive view switches. */
+/** Review state above the workspaces, so left-out items and edits survive view switches. */
 export function ContextReviewProvider({ children }: { children: ReactNode }) {
   const [review, dispatch] = useReducer(reviewReducer, INITIAL_REVIEW);
 
@@ -26,12 +21,6 @@ export function ContextReviewProvider({ children }: { children: ReactNode }) {
     () => ({
       review,
       setIncluded: (ids, included) => dispatch({ type: 'set-included', ids, included }),
-      addNote: () => {
-        noteCounter += 1;
-        dispatch({ type: 'add-note', id: `n${noteCounter}` });
-      },
-      editNote: (id, text) => dispatch({ type: 'edit-note', id, text }),
-      removeNote: (id) => dispatch({ type: 'remove-note', id }),
       setMode: (mode) => dispatch({ type: 'set-mode', mode }),
       setHideEmails: (hide) => dispatch({ type: 'set-hide-emails', hide }),
       startEdit: (generated) => dispatch({ type: 'start-edit', generated }),

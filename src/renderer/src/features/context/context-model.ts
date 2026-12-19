@@ -9,29 +9,16 @@ import type { PageStats } from '../../../../shared/page-content';
 import type { OcrEntry } from '../screenshots/ocr-store';
 
 /** Every kind of source. `tooltip` (hover capture) has no items yet. */
-export type ContextSource = 'note' | 'screenshot' | 'page' | 'network' | 'tooltip';
+export type ContextSource = 'screenshot' | 'page' | 'network' | 'tooltip';
 
-export const SOURCE_ORDER: readonly ContextSource[] = [
-  'note',
-  'screenshot',
-  'page',
-  'network',
-  'tooltip',
-];
+export const SOURCE_ORDER: readonly ContextSource[] = ['screenshot', 'page', 'network', 'tooltip'];
 
 export const SOURCE_LABELS: Record<ContextSource, string> = {
-  note: 'Your notes',
   screenshot: 'Screenshots',
   page: 'Browser pages',
   network: 'Network data',
   tooltip: 'Tooltips',
 };
-
-/** A note the user types for the AI, such as the goal or the question. */
-export interface UserNote {
-  id: string;
-  text: string;
-}
 
 export interface PackageScreenshot {
   fileName: string;
@@ -75,13 +62,11 @@ interface ItemBase {
 }
 
 export type ContextItem =
-  | (ItemBase & { source: 'note'; note: UserNote })
   | (ItemBase & { source: 'screenshot'; screenshot: PackageScreenshot })
   | (ItemBase & { source: 'page'; page: PackagePage })
   | (ItemBase & { source: 'network'; network: PackageNetwork });
 
 export interface ContextSources {
-  notes: readonly UserNote[];
   screenshots: readonly (PackageScreenshot & { id: string })[];
   pages: readonly (PackagePage & { id: string })[];
   network?: readonly (PackageNetwork & { id: string })[];
@@ -92,18 +77,14 @@ export interface ContextSources {
 }
 
 /**
- * One ordered list: notes, screenshots, pages, then network responses, each in its own store's
- * order. Network responses are included only when switched on; everything else unless left out.
+ * One ordered list: screenshots, pages, then network responses, each in its own store's order.
+ * Network responses are included only when switched on; everything else unless left out.
  */
 export function collectContextItems(sources: ContextSources): ContextItem[] {
   const optedIn = sources.optedIn ?? {};
   const included = (id: string) =>
     isOptInId(id) ? optedIn[id] === true : sources.excluded[id] !== true;
   return [
-    ...sources.notes.map((note): ContextItem => {
-      const id = `note:${note.id}`;
-      return { id, source: 'note', included: included(id), note };
-    }),
     ...sources.screenshots.map(({ id: storeId, ...screenshot }): ContextItem => {
       const id = `screenshot:${storeId}`;
       return { id, source: 'screenshot', included: included(id), screenshot };

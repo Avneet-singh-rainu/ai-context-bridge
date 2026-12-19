@@ -11,7 +11,6 @@ import {
   type PackageNetwork,
   type PackagePage,
   type PackageScreenshot,
-  type UserNote,
 } from '../context/context-model';
 import type { ExportMode } from '../context/review-store';
 import { formatBytes } from '../screenshots/image-validation';
@@ -86,12 +85,6 @@ function makeCleaner(hide: boolean) {
   return { clean, totals };
 }
 
-interface PreparedNote extends Cleaned {
-  item: ContextItem & { source: 'note' };
-  note: UserNote;
-  text: string;
-}
-
 interface PreparedShot extends Cleaned {
   item: ContextItem & { source: 'screenshot' };
   shot: PackageScreenshot;
@@ -114,17 +107,13 @@ interface PreparedNetwork extends Cleaned {
 }
 
 function prepare(items: readonly ContextItem[], hide: boolean) {
-  const notes: PreparedNote[] = [];
   const shots: PreparedShot[] = [];
   const pages: PreparedPage[] = [];
   const network: PreparedNetwork[] = [];
   for (const item of items) {
     if (!item.included) continue;
     const { clean, totals } = makeCleaner(hide);
-    if (item.source === 'note') {
-      const text = clean(item.note.text.trim());
-      notes.push({ item, note: item.note, text, ...totals });
-    } else if (item.source === 'screenshot') {
+    if (item.source === 'screenshot') {
       const ocr = item.screenshot.ocr;
       const text = ocr?.status === 'done' ? clean(ocr.text) : '';
       shots.push({ item, shot: item.screenshot, text, ...totals });
@@ -137,7 +126,7 @@ function prepare(items: readonly ContextItem[], hide: boolean) {
       network.push({ item, network: item.network, text, ...totals });
     }
   }
-  return { notes: notes.filter((note) => note.text !== ''), shots, pages, network };
+  return { shots, pages, network };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -292,7 +281,7 @@ function enginesUsed(shots: readonly PreparedShot[]): string[] {
 type Prepared = ReturnType<typeof prepare>;
 
 function renderDetailed(prepared: Prepared, excluded: number, options: RenderOptions): string {
-  const { notes, shots, pages, network } = prepared;
+  const { shots, pages, network } = prepared;
   const hide = options.hideEmails;
   const states = shots.map(({ shot }) => textState(shot.ocr));
   const engines = enginesUsed(shots);
@@ -315,10 +304,6 @@ function renderDetailed(prepared: Prepared, excluded: number, options: RenderOpt
     );
   }
   if (!allRun) lines.push('- Text extraction: not run for every screenshot.');
-
-  if (notes.length > 0) {
-    lines.push('', '## User notes', '', notes.map((note) => note.text).join('\n\n'));
-  }
 
   if (shots.length > 0) lines.push('', '## Screenshots');
   shots.forEach((prep, index) => {
@@ -455,12 +440,9 @@ function renderDetailed(prepared: Prepared, excluded: number, options: RenderOpt
 }
 
 function renderCompact(prepared: Prepared, options: RenderOptions): string {
-  const { notes, shots, pages, network } = prepared;
+  const { shots, pages, network } = prepared;
   const lines: string[] = ['# Context Package'];
 
-  if (notes.length > 0) {
-    lines.push('', '## User notes', '', notes.map((note) => note.text).join('\n\n'));
-  }
   shots.forEach((prep, index) => {
     const state = textState(prep.shot.ocr);
     lines.push('', `## Screenshot ${index + 1}: ${prep.shot.fileName}`, '');
@@ -505,13 +487,9 @@ function renderCompact(prepared: Prepared, options: RenderOptions): string {
   const secrets =
     shots.reduce((sum, s) => sum + s.secrets, 0) +
     pages.reduce((sum, p) => sum + pageSecrets(p), 0) +
-    network.reduce((sum, n) => sum + networkSecrets(n), 0) +
-    notes.reduce((sum, n) => sum + n.secrets, 0);
+    network.reduce((sum, n) => sum + networkSecrets(n), 0);
   if (secrets > 0) remarks.push('Secrets were redacted.');
-  const emails = [...shots, ...pages, ...network, ...notes].reduce(
-    (sum, item) => sum + item.emails,
-    0,
-  );
+  const emails = [...shots, ...pages, ...network].reduce((sum, item) => sum + item.emails, 0);
   if (options.hideEmails && emails > 0) remarks.push('Email addresses were hidden.');
   if (facts.length > 0) {
     lines.push('', '---', '', `Sources: ${facts.join(', ')}. ${remarks.join(' ')}`.trim());
@@ -529,10 +507,6 @@ export function renderContextPackage(
   const excluded = items.length - included;
 
   const redactions: PrivacyReport['redactions'] = [];
-  prepared.notes.forEach((n, i) => {
-    if (n.secrets > 0)
-      redactions.push({ itemId: n.item.id, label: `Note ${i + 1}`, count: n.secrets });
-  });
   prepared.shots.forEach((s, i) => {
     if (s.secrets > 0) {
       redactions.push({ itemId: s.item.id, label: `Screenshot ${i + 1}`, count: s.secrets });
@@ -546,12 +520,10 @@ export function renderContextPackage(
     const count = networkSecrets(n);
     if (count > 0) redactions.push({ itemId: n.item.id, label: `Response ${i + 1}`, count });
   });
-  const emails = [
-    ...prepared.notes,
-    ...prepared.shots,
-    ...prepared.pages,
-    ...prepared.network,
-  ].reduce((sum, item) => sum + item.emails, 0);
+  const emails = [...prepared.shots, ...prepared.pages, ...prepared.network].reduce(
+    (sum, item) => sum + item.emails,
+    0,
+  );
   const privacy: PrivacyReport = {
     included,
     excluded,
@@ -580,7 +552,6 @@ export function buildContextMarkdown(
   pages: readonly PackagePage[] = [],
 ): string {
   const items = collectContextItems({
-    notes: [],
     screenshots: screenshots.map((shot, index) => ({ ...shot, id: String(index) })),
     pages: pages.map((page, index) => ({ ...page, id: String(index) })),
     excluded: {},

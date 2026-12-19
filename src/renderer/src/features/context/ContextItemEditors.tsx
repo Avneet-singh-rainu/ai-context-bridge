@@ -1,9 +1,8 @@
-import { Pencil, StickyNote } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Screenshot } from '../screenshots/import-screenshots';
 import { describeOcr } from '../screenshots/ocr-status';
 import type { OcrEntry } from '../screenshots/ocr-store';
-import type { UserNote } from './context-model';
 
 /** The include switch shown at the end of every item. */
 export function IncludeToggle({
@@ -62,54 +61,6 @@ export function GroupToggle({
         onChange={(event) => onChange(event.target.checked)}
       />
     </label>
-  );
-}
-
-export function NoteEditor({
-  note,
-  position,
-  included,
-  onToggle,
-  onEdit,
-  onRemove,
-}: {
-  note: UserNote;
-  position: number;
-  included: boolean;
-  onToggle: (included: boolean) => void;
-  onEdit: (text: string) => void;
-  onRemove: () => void;
-}) {
-  return (
-    <li className={included ? 'text-editor note-editor' : 'text-editor note-editor is-excluded'}>
-      <div className="text-editor-head">
-        <span className="item-icon" aria-hidden="true">
-          <StickyNote size={17} strokeWidth={1.8} />
-        </span>
-        <div className="text-editor-title">
-          <strong>Note {position}</strong>
-          <span className="text-editor-status">Goes into the package exactly as you write it</span>
-        </div>
-        <div className="item-actions">
-          <button
-            type="button"
-            className="btn btn-plain is-destructive"
-            aria-label={`Remove note ${position}`}
-            onClick={onRemove}
-          >
-            Remove
-          </button>
-          <IncludeToggle included={included} label={`note ${position}`} onChange={onToggle} />
-        </div>
-      </div>
-      <textarea
-        aria-label={`Note ${position}`}
-        value={note.text}
-        rows={Math.min(8, Math.max(2, note.text.split('\n').length + 1))}
-        placeholder="For example: Explain why churn dropped this quarter, using the numbers below."
-        onChange={(event) => onEdit(event.target.value)}
-      />
-    </li>
   );
 }
 

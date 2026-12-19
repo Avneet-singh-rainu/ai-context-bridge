@@ -1,8 +1,7 @@
-// Review state for the unified context: what is left out, user notes, export options, and an
-// edited copy of the package. Source data lives in its own stores. Pure reducer, so Vitest can
-// test it in Node.
+// Review state for the unified context: what is left out, export options, and an edited copy of
+// the package. Source data lives in its own stores. Pure reducer, so Vitest can test it in Node.
 
-import { isOptInId, type UserNote } from './context-model';
+import { isOptInId } from './context-model';
 
 export type ExportMode = 'detailed' | 'compact';
 
@@ -11,7 +10,6 @@ export interface ReviewState {
   excluded: Readonly<Record<string, true>>;
   /** Opt-in item ids (network responses) switched on; anything not listed is left out. */
   optedIn: Readonly<Record<string, true>>;
-  notes: readonly UserNote[];
   mode: ExportMode;
   hideEmails: boolean;
   /** Set while the user edits the final text: the edited text and the package it started from. */
@@ -21,7 +19,6 @@ export interface ReviewState {
 export const INITIAL_REVIEW: ReviewState = {
   excluded: {},
   optedIn: {},
-  notes: [],
   mode: 'detailed',
   hideEmails: true,
   edit: null,
@@ -29,9 +26,6 @@ export const INITIAL_REVIEW: ReviewState = {
 
 export type ReviewAction =
   | { type: 'set-included'; ids: readonly string[]; included: boolean }
-  | { type: 'add-note'; id: string }
-  | { type: 'edit-note'; id: string; text: string }
-  | { type: 'remove-note'; id: string }
   | { type: 'set-mode'; mode: ExportMode }
   | { type: 'set-hide-emails'; hide: boolean }
   | { type: 'start-edit'; generated: string }
@@ -68,21 +62,6 @@ export function reviewReducer(state: ReviewState, action: ReviewAction): ReviewS
       }
       return { ...state, excluded, optedIn };
     }
-    case 'add-note':
-      return { ...state, notes: [...state.notes, { id: action.id, text: '' }] };
-    case 'edit-note':
-      return {
-        ...state,
-        notes: state.notes.map((note) =>
-          note.id === action.id ? { ...note, text: action.text } : note,
-        ),
-      };
-    case 'remove-note':
-      return {
-        ...state,
-        notes: state.notes.filter((note) => note.id !== action.id),
-        excluded: withoutIds(state.excluded, [`note:${action.id}`]),
-      };
     case 'set-mode':
       return { ...state, mode: action.mode };
     case 'set-hide-emails':

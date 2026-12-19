@@ -33,15 +33,13 @@ const page = (id: string): PackagePage & { id: string } => ({
 });
 
 describe('collectContextItems', () => {
-  it('lists notes, then screenshots, then pages, with prefixed ids and include flags', () => {
+  it('lists screenshots, then pages, with prefixed ids and include flags', () => {
     const items = collectContextItems({
-      notes: [{ id: 'n1', text: 'Why did churn drop?' }],
       screenshots: [screenshot('s1'), screenshot('s2')],
       pages: [page('p1')],
       excluded: { 'screenshot:s2': true },
     });
     expect(items.map((item) => [item.id, item.source, item.included])).toEqual([
-      ['note:n1', 'note', true],
       ['screenshot:s1', 'screenshot', true],
       ['screenshot:s2', 'screenshot', false],
       ['page:p1', 'page', true],
@@ -50,7 +48,6 @@ describe('collectContextItems', () => {
 
   it('groups items by source in a fixed order and skips empty groups', () => {
     const items = collectContextItems({
-      notes: [],
       screenshots: [screenshot('s1')],
       pages: [page('p1')],
       excluded: {},
@@ -69,7 +66,6 @@ describe('reviewReducer', () => {
     expect(INITIAL_REVIEW).toEqual({
       excluded: {},
       optedIn: {},
-      notes: [],
       mode: 'detailed',
       hideEmails: true,
       edit: null,
@@ -85,16 +81,6 @@ describe('reviewReducer', () => {
     expect(state.excluded).toEqual({ 'screenshot:a': true, 'screenshot:b': true });
     state = reviewReducer(state, { type: 'set-included', ids: ['screenshot:a'], included: true });
     expect(state.excluded).toEqual({ 'screenshot:b': true });
-  });
-
-  it('adds, edits, and removes notes, and forgets a removed note left out earlier', () => {
-    let state = reviewReducer(INITIAL_REVIEW, { type: 'add-note', id: 'n1' });
-    state = reviewReducer(state, { type: 'edit-note', id: 'n1', text: 'Goal: explain the drop' });
-    state = reviewReducer(state, { type: 'set-included', ids: ['note:n1'], included: false });
-    expect(state.notes).toEqual([{ id: 'n1', text: 'Goal: explain the drop' }]);
-    state = reviewReducer(state, { type: 'remove-note', id: 'n1' });
-    expect(state.notes).toEqual([]);
-    expect(state.excluded).toEqual({});
   });
 
   it('keeps an edited copy of the package until the user discards it', () => {
@@ -134,7 +120,6 @@ describe('network items start left out', () => {
 
   it('includes a network item only after the user opts in', () => {
     const items = collectContextItems({
-      notes: [],
       screenshots: [],
       pages: [],
       network: [entry('a'), entry('b')],

@@ -1,10 +1,19 @@
 # AI Context Bridge
 
-A local-first Windows desktop application that collects context from screenshots, a built-in browser page, and supported network responses, then produces one editable context package that can be pasted into an AI chat.
+A local-first Windows desktop app. It collects context from screenshots, browser pages, and supported network responses, then makes one editable context package you can paste into an AI chat.
 
 **Status:** early development. The MVP stack is Electron + React + TypeScript, recorded in [ADR 0001](./docs/decisions/0001-stack-selection.md). The product brief, scope, constraints, and implementation plan live in [AI_Context_Bridge_Codex_Handoff.md](./AI_Context_Bridge_Codex_Handoff.md).
 
 Task tracking uses the free [GitHub Projects kanban board](https://github.com/users/Avneet-singh-rainu/projects/4).
+
+## What the app does now
+
+- Import screenshots, or paste images with `Ctrl+V` in the Screenshots view.
+- Read screenshot text on this PC with Windows OCR. You can edit that text per screenshot.
+- Browse pages in a built-in Electron browser and extract page content.
+- Review included context, hide emails, and copy or save one Markdown package.
+
+Network capture is designed but not built yet.
 
 ## Repository layout
 
@@ -27,4 +36,4 @@ tests/                 Unit and integration tests
 
 ## Current stage
 
-The app imports screenshots and reads their text on this PC, browses pages in a built-in browser, captures and extracts page content, and builds one reviewed, privacy-checked Markdown package to copy or save. Network capture is designed but not built. Each task's status is in the [task index](./docs/README.md); the system design is in [ARCHITECTURE.md](./docs/ARCHITECTURE.md), and setup is in [DEVELOPMENT.md](./docs/DEVELOPMENT.md).
+Each task's status is in the [task index](./docs/README.md). System design is in [ARCHITECTURE.md](./docs/ARCHITECTURE.md), and setup is in [DEVELOPMENT.md](./docs/DEVELOPMENT.md).
