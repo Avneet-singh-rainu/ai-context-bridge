@@ -6,6 +6,29 @@ A local-first Windows desktop app. It collects context from screenshots, browser
 
 Task tracking uses the free [GitHub Projects kanban board](https://github.com/users/Avneet-singh-rainu/projects/4).
 
+## Download and Install (Windows)
+
+AI Context Bridge is available as a Windows desktop application. You don't need Node.js, npm, Git, or any development tools to use the packaged installer.
+
+### Install the application
+
+1. Open the [AI Context Bridge GitHub Releases](https://github.com/Avneet-singh-rainu/ai-context-bridge/releases) page.
+2. Download the latest Windows installer (`.exe`) from the Assets section.
+3. Double-click the downloaded installer.
+4. Follow the installation instructions.
+5. Launch AI Context Bridge from the Start Menu or desktop shortcut, if created.
+
+### System requirements
+
+- Windows 10 or Windows 11 (64-bit).
+- No separate Node.js or Git installation required.
+
+### Note
+
+AI Context Bridge is currently in early development. Features and workflows may change between releases.
+
+If Windows SmartScreen displays a warning because the application is not yet widely recognized, verify that you downloaded the installer from the official GitHub repository before proceeding.
+
 ## What the app does now
 
 - Import screenshots, or paste images with `Ctrl+V` in the Screenshots view.
