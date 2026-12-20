@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   approxTokens,
+  clearSavedCapture,
   displayDomain,
   formatCapturedTime,
   formatTokens,
@@ -121,5 +122,33 @@ describe('writeClipboard', () => {
     expect(thrown).toBe(false);
     expect(await writeClipboard('Copy me', { clipboard: null })).toBe(false);
     expect(await writeClipboard('', { clipboard: undefined })).toBe(false);
+  });
+});
+
+describe('clearSavedCapture', () => {
+  it('removes only the requested saved capture key from session storage', async () => {
+    const removed: string[] = [];
+    await clearSavedCapture(
+      {
+        async remove(key) {
+          removed.push(key);
+        },
+      },
+      'aicb:lastCapture',
+    );
+    expect(removed).toEqual(['aicb:lastCapture']);
+  });
+
+  it('propagates storage failures so the UI can report that clearing did not complete', async () => {
+    await expect(
+      clearSavedCapture(
+        {
+          async remove() {
+            throw new Error('Storage unavailable');
+          },
+        },
+        'aicb:lastCapture',
+      ),
+    ).rejects.toThrow('Storage unavailable');
   });
 });
