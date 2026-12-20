@@ -7,12 +7,13 @@ import {
   LoaderCircle,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   TriangleAlert,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isAllowedPageUrl } from '../../../../packages/context-core/src/address';
 import type { PageCapture } from '../../../../packages/context-core/src/page-capture';
-import { displayDomain, formatCapturedTime, pageCounts, writeClipboard } from '../popup-actions';
+import { clearSavedCapture, displayDomain, formatCapturedTime, pageCounts, writeClipboard } from '../popup-actions';
 import {
   type CaptureResponseMessage,
   MESSAGE,
@@ -214,6 +215,23 @@ export function App() {
     setCopyError(null);
   }, [capture]);
 
+  const handleClear = useCallback(async () => {
+    if (!capture || busy) return;
+    try {
+      await clearSavedCapture(chrome.storage.session, STORAGE_KEY);
+      setCapture(null);
+      setDraft('');
+      setEdited(false);
+      setRestored(false);
+      setError(null);
+      setCopied(false);
+      setCopyError(null);
+      setPhase(tab?.capturable ? 'ready' : 'restricted');
+    } catch {
+      setError('The saved capture could not be cleared. Try again.');
+    }
+  }, [busy, capture, tab]);
+
   const handleCopy = useCallback(async () => {
     if (!hasCopyableText) return;
     const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
@@ -395,6 +413,17 @@ export function App() {
             )}
             {copied ? 'Copied' : 'Copy Context'}
           </button>
+          {hasCapture ? (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => void handleClear()}
+              disabled={busy}
+            >
+              <Trash2 size={14} aria-hidden="true" />
+              Clear Capture
+            </button>
+          ) : null}
         </div>
         {copyError ? (
           <div className="copy-error" role="alert">
