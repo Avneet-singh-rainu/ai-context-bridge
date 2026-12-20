@@ -1,7 +1,10 @@
 // Service-worker logic for the extension, with Chrome calls injected so the flow can be tested
 // in Node. The popup asks for the active tab or for one capture; nothing leaves this browser.
 
-import { isAllowedPageUrl } from '../../../packages/context-core/src/address';
+import {
+  isAllowedPageUrl,
+  pageUrlForExport,
+} from '../../../packages/context-core/src/address';
 import { buildPageCapture } from '../../../packages/context-core/src/page-capture';
 import {
   type ActiveTabResponse,
@@ -126,7 +129,7 @@ export function createBackgroundService(deps: BackgroundDeps): BackgroundService
       return failed('The page changed while it was being captured. Try again.');
     }
 
-    return buildPageCapture(extracted.raw, url, deps.now());
+    return buildPageCapture(extracted.raw, pageUrlForExport(url), deps.now());
   }
 
   return { getActiveTab, captureActiveTab };
