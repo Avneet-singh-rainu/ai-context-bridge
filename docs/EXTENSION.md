@@ -9,6 +9,10 @@ Requires Chrome 102 or newer, or Edge 102 or newer (for Manifest V3 and `chrome.
 The extension and the desktop app share `packages/context-core/`: the DOM walker, extraction
 validation, secret redaction, Markdown rendering, compact AI formatting, and token estimates.
 
+## Real-browser QA
+
+Use the [real-browser QA checklist](./EXTENSION-QA.md) to verify Chrome and Edge behavior before a release. Unit tests and build checks do not count as browser verification.
+
 ## Build
 
 ```powershell
