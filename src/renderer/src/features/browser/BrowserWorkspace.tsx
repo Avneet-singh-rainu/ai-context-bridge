@@ -133,6 +133,25 @@ export function BrowserWorkspace() {
     const api = window.bridge;
     if (!api) return;
     return api.onBrowserFocusAddress(() => inputRef.current?.focus());
+  useEffect(() => {
+    const api = window.bridge;
+    if (!api) return;
+    return api.onBrowserFocusAddress(() => inputRef.current?.focus());
+  }, []);
+
+  // The left group fills first; measure how many numbered tabs fit before the right group starts.
+  useEffect(() => {
+    const strip = leftTabStripRef.current;
+    if (!strip) return;
+    const measure = () => {
+      const firstTab = strip.querySelector<HTMLElement>('.browser-tab');
+      const slot = firstTab ? firstTab.getBoundingClientRect().width + 3 : 64;
+      setLeftCapacity(Math.max(1, Math.floor(strip.clientWidth / slot)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    return () => observer.disconnect();
   }, []);
 
   // Opening the capture panel and landing on a new page starts a fresh capture for that page.
