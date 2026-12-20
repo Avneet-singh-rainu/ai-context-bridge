@@ -214,6 +214,38 @@ describe('semantic card extraction', () => {
     );
   });
 
+  it('does not associate hidden images with otherwise visible cards', () => {
+    const html = `
+      <main>
+        <h2>Featured Movies</h2>
+        <div class="movie-grid">
+          <div class="movie-card">
+            <img style="display: none" ${imageAttrs('https://cdn.example.com/hidden.jpg', 'Hidden poster')}>
+            <h3>Visible Movie One</h3>
+            <p>Available to stream now.</p>
+            <a href="/movies/one">Details</a>
+          </div>
+          <div class="movie-card">
+            <img ${imageAttrs('https://cdn.example.com/visible.jpg', 'Visible poster')}>
+            <h3>Visible Movie Two</h3>
+            <p>Available to stream now.</p>
+            <a href="/movies/two">Details</a>
+          </div>
+        </div>
+      </main>
+    `;
+    const { capture, blocks } = runPage(html);
+    const found = cards(blocks);
+
+    expect(found).toHaveLength(2);
+    expect(found[0].title).toBe('Visible Movie One');
+    expect(found[0].image).toBeUndefined();
+    expect(found[1].title).toBe('Visible Movie Two');
+    expect(found[1].image?.src).toBe('https://cdn.example.com/visible.jpg');
+    expect(capture.rawMarkdown).not.toContain('https://cdn.example.com/hidden.jpg');
+    expect(capture.compactText).not.toContain('https://cdn.example.com/hidden.jpg');
+  });
+
   it('omits card image metadata when includeImages is false, matching desktop capture', () => {
     const html = `
       <main>
