@@ -96,6 +96,8 @@ describe('reviewReducer', () => {
     let state = reviewReducer(INITIAL_REVIEW, { type: 'set-mode', mode: 'compact' });
     state = reviewReducer(state, { type: 'set-hide-emails', hide: false });
     expect(state).toMatchObject({ mode: 'compact', hideEmails: false });
+    state = reviewReducer(state, { type: 'set-mode', mode: 'compact-ai' });
+    expect(state.mode).toBe('compact-ai');
   });
 });
 

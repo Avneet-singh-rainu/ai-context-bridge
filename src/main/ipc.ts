@@ -10,6 +10,7 @@ import {
   getState,
   navigate,
   newTab,
+  openTabUrl,
   respondToLogin,
   runCommand,
   selectTab,
@@ -76,6 +77,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.browserNavigate, (_event, input: unknown) => navigate(input));
   ipcMain.handle(IPC_CHANNELS.browserCommand, (_event, command: unknown) => runCommand(command));
   ipcMain.handle(IPC_CHANNELS.browserNewTab, () => newTab());
+  ipcMain.handle(IPC_CHANNELS.browserOpenTab, (_event, input: unknown) => openTabUrl(input));
   ipcMain.handle(IPC_CHANNELS.browserCloseTab, (_event, id: unknown) => closeTab(id));
   ipcMain.handle(IPC_CHANNELS.browserSelectTab, (_event, id: unknown) => selectTab(id));
   ipcMain.handle(IPC_CHANNELS.browserGetState, () => getState());

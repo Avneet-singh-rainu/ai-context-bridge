@@ -19,7 +19,8 @@ export type PageAction =
   | { type: 'add'; id: string; extract: PageExtract }
   | { type: 'remove'; id: string }
   | { type: 'edit'; id: string; field: 'markdown' | 'selection'; text: string }
-  | { type: 'restore'; id: string };
+  | { type: 'restore'; id: string }
+  | { type: 'clear' };
 
 export function pageReducer(state: PageState, action: PageAction): PageState {
   switch (action.type) {
@@ -48,5 +49,7 @@ export function pageReducer(state: PageState, action: PageAction): PageState {
           : page,
       );
     }
+    case 'clear':
+      return state.length === 0 ? state : [];
   }
 }

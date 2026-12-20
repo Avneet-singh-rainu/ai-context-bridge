@@ -4,7 +4,8 @@
 export type ScreenshotListAction<T> =
   | { type: 'add'; items: readonly T[] }
   | { type: 'remove'; id: string }
-  | { type: 'move'; id: string; toIndex: number };
+  | { type: 'move'; id: string; toIndex: number }
+  | { type: 'clear' };
 
 export function screenshotListReducer<T extends { id: string }>(
   list: readonly T[],
@@ -26,5 +27,7 @@ export function screenshotListReducer<T extends { id: string }>(
       next.splice(to, 0, moved);
       return next;
     }
+    case 'clear':
+      return list.length === 0 ? list : [];
   }
 }

@@ -1,16 +1,5 @@
-import { FileText, Globe, Images, Layers, type LucideIcon } from 'lucide-react';
 import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
-import { useNetwork } from '../features/capture/NetworkProvider';
-import { useContextReview } from '../features/context/ContextReviewProvider';
-import { usePageContent } from '../features/context/PageContentProvider';
-import { useScreenshots } from '../features/screenshots/ScreenshotsProvider';
-import { DEFAULT_VIEW, NAV_ITEMS, type ViewId } from './navigation';
-
-const ICONS: Record<ViewId, LucideIcon> = {
-  browser: Globe,
-  screenshots: Images,
-  context: FileText,
-};
+import { DEFAULT_VIEW, type ViewId } from './navigation';
 
 interface ViewNavigationValue {
   activeView: ViewId;
@@ -19,6 +8,7 @@ interface ViewNavigationValue {
 
 const ViewNavigationContext = createContext<ViewNavigationValue | null>(null);
 
+/** Which app view is showing (Browser, Screenshots, or Context). */
 export function ViewNavigationProvider({ children }: { children: ReactNode }) {
   const [activeView, setActiveView] = useState<ViewId>(DEFAULT_VIEW);
   const value = useMemo(() => ({ activeView, setActiveView }), [activeView]);

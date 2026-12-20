@@ -176,9 +176,9 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
       setCapture({ kind: 'failed', error: response.error });
       return;
     }
-    const error = addPage(response.page);
-    if (error) {
-      setCapture({ kind: 'failed', error });
+    const result = addPage(response.page);
+    if (!result.ok) {
+      setCapture({ kind: 'failed', error: result.error });
       return;
     }
     setCapture({

@@ -13,3 +13,4 @@ system-level design that ties them together is [ARCHITECTURE.md](../ARCHITECTURE
 | [screenshots](./screenshots.md) | Screenshot import checks, thumbnails, and the screenshot list |
 | [ocr](./ocr.md) | Windows OCR, the Tesseract fallback, and OCR text storage |
 | [context-package](./context-package.md) | The unified context model, review, privacy, and the Markdown package |
+| [EXTENSION.md](../EXTENSION.md) | Chrome/Edge extension: install, permissions, capture, formatting, limits, local-only behavior |

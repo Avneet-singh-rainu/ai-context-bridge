@@ -24,11 +24,15 @@ If `npm run dev` fails with "Electron uninstall", Electron's download step did n
 |---|---|
 | `npm run dev` | Starts the Vite dev server and opens the app with hot reload |
 | `npm run build` | Type-checks, then builds main, preload, and renderer into `out/` |
+| `npm run build:extension` | Builds the unpacked Chrome/Edge extension into `apps/extension/dist/` |
+| `npm run build:all` | Builds the desktop app, then the extension |
+| `npm run verify` | Builds the desktop app and extension, runs lint, then runs all tests |
 | `npm run preview` | Runs the built app from `out/` |
 | `npm run check` | Runs Biome lint, format, and import-order checks (use before a commit) |
 | `npm run check:fix` | Applies Biome's safe fixes |
 | `npm run lint` / `npm run format` | Runs only the Biome linter, or only the formatter (writes files) |
-| `npm run typecheck` | Type-checks with TypeScript 7 |
+| `npm run typecheck` | Type-checks desktop, extension, and tests with TypeScript 7 |
+| `npm run test:extension` | Runs the shared-core and extension unit tests |
 | `npm test` | Runs the Vitest unit tests in `tests/` |
 | `npm run dist` | Builds, then writes the NSIS installer to `dist/` |
 | `npm run icon` | Renders `resources/icon.svg` into `resources/icon.png` and `resources/icon.ico` (run after editing the SVG) |
@@ -37,6 +41,12 @@ If `npm run dev` fails with "Electron uninstall", Electron's download step did n
 
 [App shell](./_systems/app-shell.md) describes the main process, preload bridge, renderer, and
 the IPC rules.
+
+Shared page-processing code lives in `packages/context-core/`. The extension lives in
+`apps/extension/`; build and install steps are in [EXTENSION.md](./EXTENSION.md). Chrome and Edge
+load the built `apps/extension/dist/` folder as an unpacked extension. After changing extension
+code, run `npm run build:extension`, reload the extension on the extensions page, and reload open
+web pages before capturing again.
 
 ## Debugging
 

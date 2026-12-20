@@ -1,0 +1,10 @@
+{
+  "name": "@ai-context-bridge/context-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Platform-independent extraction validation, redaction, compaction, and page formatting for AI Context Bridge.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

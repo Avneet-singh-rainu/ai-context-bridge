@@ -1,32 +1,15 @@
-import type { ScreenshotSource } from '../../../../shared/ipc-contract';
 import {
   checkFileBeforeRead,
   checkImageSize,
   detectImageFormat,
-  type ImageFormat,
   type ImportCandidate,
   MIME_TYPES,
   readImageSize,
   SCREENSHOT_LIMITS,
 } from './image-validation';
+import type { Screenshot } from './screenshot-types';
 
-export interface Screenshot {
-  id: string;
-  /** The original file, kept unchanged for OCR in Milestone 3. */
-  file: File;
-  /** Set for captures from the built-in browser: the page it was taken from. */
-  source?: ScreenshotSource;
-  fileName: string;
-  format: ImageFormat;
-  mimeType: string;
-  sizeBytes: number;
-  lastModified: number;
-  width: number;
-  height: number;
-  /** A small WEBP data URL; the CSP already allows `data:` images. */
-  thumbnailUrl: string;
-}
-
+export type { Screenshot } from './screenshot-types';
 export interface RejectedFile {
   id: string;
   fileName: string;

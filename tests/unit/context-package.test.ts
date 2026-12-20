@@ -139,7 +139,6 @@ describe('renderContextPackage with network data', () => {
 
   it('adds only opted-in responses, fenced as data, with provenance and pruning notes', () => {
     const items = collectContextItems({
-      notes: [],
       screenshots: [],
       pages: [],
       network: [net(), net({ id: 'n2', endpoint: 'https://api.shop.example/v1/user' })],
@@ -171,7 +170,6 @@ describe('renderContextPackage with network data', () => {
 
   it('writes a short compact section and says when only details were kept', () => {
     const items = collectContextItems({
-      notes: [],
       screenshots: [],
       pages: [],
       network: [
