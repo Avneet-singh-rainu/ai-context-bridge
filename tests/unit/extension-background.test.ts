@@ -10,7 +10,7 @@ import {
 import { MESSAGE } from '../../apps/extension/src/protocol';
 
 const now = new Date('2026-05-01T10:20:30.000Z');
-const pageUrl = 'https://example.com/guide?tab=api';
+const pageUrl = 'https://example.com/guide?tab=api#section=private';
 const sampleRaw = {
   title: 'Guide',
   scope: 'main',
