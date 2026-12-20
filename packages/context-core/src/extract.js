@@ -569,6 +569,10 @@ export function extractPage(doc, win, options) {
           return;
         }
         const ctag = child.tagName.toUpperCase();
+        if (isHidden(child, win.getComputedStyle(child))) {
+          skipText.add(child);
+          continue;
+        }
         if (ctag === 'IMG') {
           const image = readImageData(child);
           if (image) imagesData.push({ data: image, node: child });
@@ -584,10 +588,6 @@ export function extractPage(doc, win, options) {
           continue;
         }
         if (cleanChrome && isAdElement(child)) {
-          skipText.add(child);
-          continue;
-        }
-        if (isHidden(child, win.getComputedStyle(child))) {
           skipText.add(child);
           continue;
         }
