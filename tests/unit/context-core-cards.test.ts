@@ -115,6 +115,39 @@ function movieCard(title: string, slug: string, extra = '') {
 }
 
 describe('semantic card extraction', () => {
+  it('recognizes repeated cards when each card root is the anchor element', () => {
+    const anchorCard = (title: string, slug: string) => `
+      <a class="movie-card" href="/movies/${slug}?session=private#details">
+        <img ${imageAttrs(`https://cdn.example.com/${slug}.jpg`, title)}>
+        <h3>${title}</h3>
+        <p>Now available to stream.</p>
+      </a>
+    `;
+    const html = `
+      <main>
+        <h2>Featured Movies</h2>
+        <div class="movie-grid">
+          ${anchorCard('Movie One', 'one')}
+          ${anchorCard('Movie Two', 'two')}
+        </div>
+      </main>
+    `;
+
+    const { capture, blocks } = runPage(html);
+    const found = cards(blocks);
+
+    expect(found).toHaveLength(2);
+    expect(found.map((card) => card.title)).toEqual(['Movie One', 'Movie Two']);
+    expect(found.map((card) => card.links)).toEqual([
+      [{ url: 'https://example.com/movies/one', text: '' }],
+      [{ url: 'https://example.com/movies/two', text: '' }],
+    ]);
+    expect(found[0].image?.src).toBe('https://cdn.example.com/one.jpg');
+    expect(capture.compactText).toContain('- Title: Movie One');
+    expect(capture.compactText).toContain('  Link: https://example.com/movies/one');
+    expect(capture.compactText).not.toContain('session=private');
+  });
+
   it('groups repeated movie cards under their section heading and compacts them as card records', () => {
     const html = `
       <main>
