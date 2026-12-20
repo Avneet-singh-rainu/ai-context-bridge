@@ -15,6 +15,18 @@ export interface ClipboardDeps {
   fallback?: () => boolean;
 }
 
+export interface SessionStorageLike {
+  remove(key: string): Promise<void>;
+}
+
+/** Removes the last capture from browser-session storage. */
+export async function clearSavedCapture(
+  storage: SessionStorageLike,
+  key: string,
+): Promise<void> {
+  await storage.remove(key);
+}
+
 export interface PageCounts {
   characters: number;
   tokens: number;
