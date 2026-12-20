@@ -526,6 +526,18 @@ export function extractPage(doc, win, options) {
     const liCands = [];
     const dlPairs = [];
     const skipText = new Set();
+    // The candidate itself can be the destination link (for example, an entire movie tile).
+    // scan(el) only visits descendants, so record an anchor root before scanning its children.
+    if (tag === 'A') {
+      const href = safeLink(el);
+      if (href) {
+        linksData.push({
+          node: el,
+          url: href,
+          text: plainVisibleText(el, MAX_CARD_LINK_TEXT + 1),
+        });
+      }
+    }
     let nodeCount = 0;
     let tooBig = false;
 
