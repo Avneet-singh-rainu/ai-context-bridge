@@ -2,6 +2,12 @@
 // web page, so its output is treated as untrusted input. Pure functions: no DOM and no Electron.
 
 import { pageUrlForExport } from './address';
+import type {
+  PageCard,
+  PageCardDetail,
+  PageCardImage,
+  PageCardLink,
+} from './cards';
 import { PAGE_LIMITS, type PageBlock, type PageScope } from './page-content';
 
 export type SanitizedExtraction =
@@ -57,6 +63,145 @@ function sanitizeImage(
   };
 }
 
+function normalizedText(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function sanitizeCardImage(value: unknown, title: string, cut: { value: boolean }): PageCardImage | null {
+  if (!isObject(value)) return null;
+  const src = pageUrlForExport(typeof value.src === 'string' ? value.src : '');
+  if (src === '') return null;
+  const alt = clamp(value.alt, PAGE_LIMITS.maxAlt);
+  if (alt.cut) cut.value = true;
+  const altText = alt.text.trim();
+  return {
+    src,
+    alt: normalizedText(altText) === normalizedText(title) ? '' : altText,
+    naturalWidth: dimension(value.naturalWidth),
+    naturalHeight: dimension(value.naturalHeight),
+    renderedWidth: dimension(value.renderedWidth),
+    renderedHeight: dimension(value.renderedHeight),
+  };
+}
+
+function sanitizeCard(item: Record<string, unknown>, index: number, cut: { value: boolean }): PageCard | null {
+  const titleValue = clamp(item.title, PAGE_LIMITS.maxCardTitle);
+  if (titleValue.cut) cut.value = true;
+  const title = titleValue.text.trim();
+
+  const descriptionValue = clamp(item.description, PAGE_LIMITS.maxCardDescription);
+  if (descriptionValue.cut) cut.value = true;
+  const description = descriptionValue.text.trim();
+  const descriptionNorm = normalizedText(description);
+  const titleNorm = normalizedText(title);
+
+  const image = item.image == null ? null : sanitizeCardImage(item.image, title, cut);
+
+  const labels: string[] = [];
+  if (Array.isArray(item.labels)) {
+    if (item.labels.length > PAGE_LIMITS.maxCardLabels) cut.value = true;
+    for (const raw of item.labels.slice(0, PAGE_LIMITS.maxCardLabels)) {
+      const value = clamp(raw, PAGE_LIMITS.maxCardLabel);
+      if (value.cut) cut.value = true;
+      const label = value.text.trim();
+      const norm = normalizedText(label);
+      if (!norm || norm === titleNorm || norm === descriptionNorm) continue;
+      if (labels.some((entry) => normalizedText(entry) === norm)) continue;
+      labels.push(label);
+    }
+  }
+
+  const details: PageCardDetail[] = [];
+  if (Array.isArray(item.details)) {
+    if (item.details.length > PAGE_LIMITS.maxCardDetails) cut.value = true;
+    for (const raw of item.details.slice(0, PAGE_LIMITS.maxCardDetails)) {
+      if (!isObject(raw)) continue;
+      const labelValue = clamp(raw.label, PAGE_LIMITS.maxCardDetailLabel);
+      const valueValue = clamp(raw.value, PAGE_LIMITS.maxCardDetailValue);
+      if (labelValue.cut || valueValue.cut) cut.value = true;
+      const label = labelValue.text.trim();
+      const value = valueValue.text.trim();
+      if (!label || !value) continue;
+      const valueNorm = normalizedText(value);
+      if (valueNorm === titleNorm || valueNorm === descriptionNorm) continue;
+      const key = `${normalizedText(label)}\u0000${valueNorm}`;
+      if (details.some((entry) => `${normalizedText(entry.label)}\u0000${normalizedText(entry.value)}` === key)) {
+        continue;
+      }
+      details.push({ label, value });
+    }
+  }
+
+  const links: PageCardLink[] = [];
+  if (Array.isArray(item.links)) {
+    if (item.links.length > PAGE_LIMITS.maxCardLinks) cut.value = true;
+    for (const raw of item.links.slice(0, PAGE_LIMITS.maxCardLinks)) {
+      if (!isObject(raw)) continue;
+      const url = pageUrlForExport(typeof raw.url === 'string' ? raw.url : '');
+      if (!url) continue;
+      const textValue = clamp(raw.text, PAGE_LIMITS.maxCardLabel);
+      if (textValue.cut) cut.value = true;
+      let text = textValue.text.trim();
+      const textNorm = normalizedText(text);
+      if (!text || textNorm === titleNorm || textNorm === descriptionNorm || textNorm === normalizedText(url)) {
+        text = '';
+      }
+      const existing = links.find((entry) => entry.url === url);
+      if (existing) {
+        if (!existing.text && text) existing.text = text;
+        continue;
+      }
+      links.push({ url, text });
+    }
+  }
+  if (links.length > 0) links[0].text = '';
+
+  const supplementary: string[] = [];
+  if (Array.isArray(item.supplementary)) {
+    if (item.supplementary.length > PAGE_LIMITS.maxCardSupplementary) cut.value = true;
+    for (const raw of item.supplementary.slice(0, PAGE_LIMITS.maxCardSupplementary)) {
+      const value = clamp(raw, PAGE_LIMITS.maxCardSupplementaryItem);
+      if (value.cut) cut.value = true;
+      const text = value.text.trim();
+      const norm = normalizedText(text);
+      if (
+        !norm ||
+        norm === titleNorm ||
+        norm === descriptionNorm ||
+        labels.some((entry) => normalizedText(entry) === norm) ||
+        supplementary.some((entry) => normalizedText(entry) === norm)
+      ) {
+        continue;
+      }
+      supplementary.push(text);
+    }
+  }
+
+  if (
+    !title &&
+    !image &&
+    !description &&
+    labels.length === 0 &&
+    details.length === 0 &&
+    links.length === 0 &&
+    supplementary.length === 0
+  ) {
+    return null;
+  }
+
+  const card: PageCard = {
+    id: `card-${index}`,
+    title,
+    labels,
+    details,
+    links,
+    supplementary,
+  };
+  if (image) card.image = image;
+  if (description) card.description = description;
+  return card;
+}
+
 export function sanitizeExtraction(raw: unknown): SanitizedExtraction {
   if (!isObject(raw) || !Array.isArray(raw.blocks)) {
     return { ok: false, error: 'The page content could not be read.' };
@@ -66,9 +211,22 @@ export function sanitizeExtraction(raw: unknown): SanitizedExtraction {
   const blocks: PageBlock[] = [];
   let tables = 0;
   let images = 0;
+  let cards = 0;
 
   for (const item of raw.blocks.slice(0, PAGE_LIMITS.maxBlocks)) {
     if (!isObject(item)) continue;
+    if (item.type === 'card') {
+      if (cards >= PAGE_LIMITS.maxCards) {
+        cut.value = true;
+        continue;
+      }
+      const card = isObject(item.card) ? sanitizeCard(item.card, cards + 1, cut) : null;
+      if (card) {
+        cards += 1;
+        blocks.push({ type: 'card', card });
+      }
+      continue;
+    }
     if (item.type === 'table') {
       if (!Array.isArray(item.rows)) continue;
       if (tables >= PAGE_LIMITS.maxTables) {

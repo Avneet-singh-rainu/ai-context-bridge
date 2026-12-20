@@ -2,6 +2,7 @@
 // React, or extension APIs: callers pass data in and receive plain data out.
 
 export * from './address';
+export * from './cards';
 export * from './compact-ai';
 export * from './extract.js';
 export * from './page-capture';

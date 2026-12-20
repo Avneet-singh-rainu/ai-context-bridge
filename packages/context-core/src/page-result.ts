@@ -26,6 +26,7 @@ export function buildPageExtract(
       headings: rendered.headings,
       tables: rendered.tables,
       images: rendered.images,
+      cards: rendered.cards,
       redactions: markdown.count + selection.count + title.count,
       truncated: sanitized.truncated || rendered.truncated,
       scope: sanitized.scope,

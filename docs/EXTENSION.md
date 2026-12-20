@@ -84,7 +84,17 @@ no network calls. Its extension pages use CSP `script-src 'self'; object-src 'se
 - Visible rendered DOM content across the whole page, preferring `<main>` / `role="main"` or a
   single substantial `<article>`, then falling back to `<body>`.
 - Headings, paragraphs, unordered lists, ordered lists (including `start` and nesting), tables,
-  links, code blocks, and meaningful image metadata.
+  links, code blocks, meaningful image metadata, and repeated visual cards.
+- Repeated card-like siblings (movie/TV tiles, product listings, news cards, job listings, course
+  cards) become structured card blocks with a stable `card-N` id, title, image metadata,
+  description, labels, key-value details, destination links, and supplementary text. Cards attach
+  to the nearest section heading in compact output. Detection uses conservative structural
+  heuristics, not site-specific selectors: at least two adjacent same-tag siblings, a title, a
+  safe link, sufficient supporting content, and similar shape across neighbours. Cards without
+  enough evidence fall back to ordinary text and image extraction. Missing titles or descriptions
+  are never inferred.
+- Text repeated inside one card is removed, such as an image `alt` equal to the visible title.
+  Repeated titles in different sections or cards with different link destinations stay separate.
 - Link URLs keep the real http/https destination with query strings and fragments removed.
 - Image metadata includes preferred `currentSrc` (or `src`), alt text, natural and rendered
   dimensions, nearby descriptive text, and visibility. Tiny icons and tracking pixels are ignored.
@@ -107,6 +117,21 @@ Compaction is deterministic and section based:
   as `2) Verify email`.
 - Table rows keep column-value pairs such as `Plan: Starter | Price: $5`.
 - Key-value pairs keep colons, links keep their URLs, and code fences keep their formatting.
+- Cards become indented field records under their section heading, for example:
+
+  ```text
+  [Latest Movies]
+
+  - Title: Avengers: Doomsday
+    Image: https://example.com/poster.jpg
+    Description: Heroes reunite for one final mission.
+    Quality: HD
+    Link: https://example.com/movie
+  ```
+
+  The first link is the primary destination; later distinct links keep a short label when the
+  label adds something beyond the URL. Raw Markdown keeps the detailed card fields, including
+  image dimensions, separately from the compact preview.
 - Unrelated sections are never merged. Nothing is summarized or paraphrased.
 
 Common secret patterns (AWS keys, GitHub and Slack tokens, private key blocks, JWTs, bearer
@@ -117,8 +142,10 @@ code is never executed.
 
 Limits match the shared page extractor: 50,000 characters per page, 20 tables, 100 rows and 15
 columns per table, 20,000 characters per text block, 10,000 characters of selected text, 500
-characters of alt text, 300 characters of nearby image text, and at most 50 image metadata
-records.
+characters of alt text, 300 characters of nearby image text, at most 50 image metadata records,
+and at most 200 card records per page. Each card keeps at most 300 title characters, 600
+description characters, 12 labels of 80 characters, 16 details of 40-by-300 characters, 8 links,
+and 8 supplementary items of 300 characters.
 
 ## Local-only behavior and privacy
 
@@ -130,6 +157,11 @@ records.
 - The preview can be edited before copying.
 
 ## Phase 1 limitations
+
+Card detection is a DOM-structure heuristic. It requires repeated adjacent same-tag siblings, so
+mixed-tag layouts, single isolated cards, cards with no usable title or destination link, and
+very large card containers stay as ordinary extracted content. Detection uses computed styles
+and rendered sizes, not visual screenshots, and does not claim visual browser verification.
 
 Not included in this version: network/API response capture, automatic clicking or form
 interaction, hidden or collapsed content, hover tooltips, AI summarization, LLM or AI API

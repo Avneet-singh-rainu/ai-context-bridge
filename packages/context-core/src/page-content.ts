@@ -1,6 +1,8 @@
 // Page content types, limits, and Markdown rendering. Pure functions shared by main (which builds
 // the Markdown) and the renderer (which shows the limits). No DOM and no Node APIs.
 
+import { CARD_LIMITS, cardToRawMarkdown, type PageCard } from './cards';
+
 /** One piece of page content, in page order, as the extraction script reports it. */
 export type PageBlock =
   | { type: 'heading'; level: number; text: string }
@@ -27,6 +29,11 @@ export type PageBlock =
       renderedHeight: number;
       nearbyText: string;
       visible: boolean;
+    }
+  | {
+      type: 'card';
+      /** Structured repeated visual card; replaces its child images/text blocks in page order. */
+      card: PageCard;
     };
 
 export type PageScope = 'main' | 'article' | 'body';
@@ -49,6 +56,7 @@ export const PAGE_LIMITS = {
   maxImages: 50,
   maxAlt: 500,
   maxNearbyText: 300,
+  ...CARD_LIMITS,
 } as const;
 
 export interface PageStats {
@@ -57,6 +65,8 @@ export interface PageStats {
   tables: number;
   /** Image metadata records kept in the page. */
   images?: number;
+  /** Repeated visual cards grouped into semantic card blocks. */
+  cards?: number;
   redactions: number;
   /** True when anything was cut: content, tables, rows, cells, or the selection. */
   truncated: boolean;
@@ -109,6 +119,8 @@ function blockToMarkdown(block: PageBlock): string {
       return block.rows.length > 0 ? tableToMarkdown(block.rows, block.caption) : '';
     case 'image':
       return imageToMarkdown(block);
+    case 'card':
+      return cardToRawMarkdown(block.card, 1);
   }
 }
 
@@ -123,26 +135,31 @@ export function blocksToMarkdown(blocks: readonly PageBlock[]): {
   headings: number;
   tables: number;
   images: number;
+  cards: number;
 } {
   let markdown = '';
   let headings = 0;
   let tables = 0;
   let images = 0;
+  let cards = 0;
   let previous: PageBlock['type'] | null = null;
 
   for (const block of blocks) {
-    const piece = blockToMarkdown(block);
+    const cardIndex = cards + 1;
+    const piece =
+      block.type === 'card' ? cardToRawMarkdown(block.card, cardIndex) : blockToMarkdown(block);
     if (piece.trim() === '') continue;
     const separator =
       markdown === '' ? '' : previous === 'list-item' && block.type === 'list-item' ? '\n' : '\n\n';
     if (markdown.length + separator.length + piece.length > PAGE_LIMITS.maxChars) {
-      return { markdown, truncated: true, headings, tables, images };
+      return { markdown, truncated: true, headings, tables, images, cards };
     }
     markdown += separator + piece;
     previous = block.type;
     if (block.type === 'heading') headings += 1;
     if (block.type === 'table') tables += 1;
     if (block.type === 'image') images += 1;
+    if (block.type === 'card') cards += 1;
   }
-  return { markdown, truncated: false, headings, tables, images };
+  return { markdown, truncated: false, headings, tables, images, cards };
 }

@@ -4,8 +4,9 @@
 // Pure functions only, so Vitest can test this module in Node.
 
 import { pageUrlForExport } from './address';
+import { cardToCompactText, parseRawCardLines, type PageCard } from './cards';
 
-export type CompactBlockType = 'code' | 'heading' | 'list' | 'paragraph' | 'table';
+export type CompactBlockType = 'card' | 'code' | 'heading' | 'list' | 'paragraph' | 'table';
 
 export interface CompactAiProvenance {
   /** Stable id of the parsed source block, in extraction order ("b0", "b1", ...). */
@@ -66,7 +67,13 @@ interface TableBlock {
   complex: boolean;
 }
 
-type ParsedBlock = CodeBlock | HeadingBlock | ListBlock | ParagraphBlock | TableBlock;
+interface CardBlock {
+  id: string;
+  type: 'card';
+  card: PageCard;
+}
+
+type ParsedBlock = CardBlock | CodeBlock | HeadingBlock | ListBlock | ParagraphBlock | TableBlock;
 
 interface InlinePiece {
   sourceBlock: string;
@@ -82,7 +89,13 @@ interface CodePiece {
   language: string;
 }
 
-type CompactPiece = CodePiece | InlinePiece;
+interface CardPiece {
+  sourceBlock: string;
+  type: 'card';
+  text: string;
+}
+
+type CompactPiece = CardPiece | CodePiece | InlinePiece;
 
 interface HeadingEntry {
   id: string;
@@ -152,6 +165,7 @@ function matchHeading(line: string): { level: number; text: string } | null {
 }
 
 const LIST_LINE = /^([ \t]*)([-*+]|\d+[.)])(?:[ \t]+(.*))?$/;
+const CARD_START = /^ {0,3}Card [0-9]+:\s*$/;
 
 function matchListItem(line: string): ListEntry | null {
   if (isHorizontalRule(line)) return null;
@@ -236,6 +250,7 @@ function parseBlocks(markdown: string): ParsedBlock[] {
   const lines = normalizeLineEndings(markdown).split('\n');
   const blocks: ParsedBlock[] = [];
   let nextId = 0;
+  let nextCard = 1;
   const makeId = () => `b${nextId++}`;
   let index = 0;
 
@@ -338,6 +353,24 @@ function parseBlocks(markdown: string): ParsedBlock[] {
         index += 1;
       }
       blocks.push({ id: makeId(), type: 'list', items });
+      continue;
+    }
+
+    const cardStart = CARD_START.exec(line);
+    if (cardStart) {
+      const cardLines: string[] = [];
+      index += 1;
+      while (index < lines.length && !isBlank(lines[index]) && !CARD_START.test(lines[index])) {
+        cardLines.push(lines[index]);
+        index += 1;
+      }
+      const card = parseRawCardLines(cardLines, `card-${nextCard}`);
+      if (card) {
+        nextCard += 1;
+        blocks.push({ id: makeId(), type: 'card', card });
+      } else {
+        blocks.push({ id: makeId(), type: 'paragraph', lines: [line, ...cardLines] });
+      }
       continue;
     }
 
@@ -661,6 +694,8 @@ function compactTable(block: TableBlock): CompactPiece[] {
 
 function blockHasContent(block: ParsedBlock): boolean {
   switch (block.type) {
+    case 'card':
+      return cardToCompactText(block.card) !== '';
     case 'code':
       return block.text.trim() !== '';
     case 'heading':
@@ -676,6 +711,10 @@ function blockHasContent(block: ParsedBlock): boolean {
 
 function fallbackPieces(block: ParsedBlock): CompactPiece[] {
   switch (block.type) {
+    case 'card': {
+      const text = cardToCompactText(block.card);
+      return text === '' ? [] : [{ sourceBlock: block.id, type: 'card', text }];
+    }
     case 'code':
       return [{ sourceBlock: block.id, type: 'code', language: block.language, text: block.text }];
     case 'heading':
@@ -726,7 +765,7 @@ function fenceCode(text: string, language: string): string {
 }
 
 interface RenderChunk {
-  type: 'code' | 'inline';
+  type: 'card' | 'code' | 'inline';
   text: string;
   inlineKind?: InlinePiece['inlineKind'];
 }
@@ -746,6 +785,10 @@ function renderDraft(section: DraftSection): RenderedSection | null {
   for (const piece of section.pieces) {
     if (piece.type === 'code') {
       chunks.push({ type: 'code', text: fenceCode(piece.text, piece.language) });
+      continue;
+    }
+    if (piece.type === 'card') {
+      chunks.push({ type: 'card', text: piece.text });
       continue;
     }
     const previous = chunks[chunks.length - 1];
@@ -807,6 +850,11 @@ function buildSections(blocks: readonly ParsedBlock[]): RenderedSection[] {
     }
     if (block.type === 'table') {
       current.pieces.push(...compactTable(block));
+      continue;
+    }
+    if (block.type === 'card') {
+      const text = cardToCompactText(block.card);
+      if (text !== '') current.pieces.push({ sourceBlock: block.id, type: 'card', text });
       continue;
     }
     if (block.type === 'code') {

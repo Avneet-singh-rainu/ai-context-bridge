@@ -24,8 +24,8 @@ The Manifest V3 extension follows the same rules with a smaller surface:
 - Permissions are limited to `activeTab`, `scripting`, and `storage`; there are no host
   permissions, remote scripts, network calls, analytics, accounts, or cloud sync.
 - Common secret patterns are replaced with `[REDACTED]` in the service worker before the popup
-  receives the capture. Image metadata drops query strings and fragments, ignores data URLs, and
-  never downloads or attaches images.
+  receives the capture. Image metadata and card URLs drop query strings and fragments, ignore
+  non-http(s) URLs such as `javascript:` and `data:`, and never download or attach images.
 - Page text is treated as untrusted data, validated, and shown only as editable text. Page code
   is never executed, and nothing is sent or submitted to an AI chat.
 - The last capture is kept only for the same tab URL in `chrome.storage.session`, which lives in
