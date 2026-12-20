@@ -1,6 +1,10 @@
 // Builds the text-only capture package for one page and for saved items. Pure functions, so
 // Vitest can test this in Node.
 
+import {
+  approxTokens,
+  formatTokens,
+} from '../../../../../packages/context-core/src/token-estimator';
 import type { NetworkEntry } from '../../../../shared/network';
 import {
   type ContextItem,
@@ -13,6 +17,8 @@ import type { PageEntry } from '../context/page-store';
 import { renderContextPackage } from '../export/context-markdown';
 import type { OcrEntry } from '../screenshots/ocr-store';
 import type { Screenshot } from '../screenshots/screenshot-types';
+
+export { approxTokens, formatTokens };
 
 export type CaptureKey = 'screenshot' | 'text' | 'api';
 
@@ -27,17 +33,6 @@ export const DEFAULT_CAPTURE_ROWS: CaptureRows = {
   text: true,
   api: false,
 };
-
-/** Rough token count for chat context limits: about four characters per token in English. */
-export const approxTokens = (text: string) => Math.ceil(text.length / 4);
-
-/** `1.6k` style estimate, matching the capture panel's `~1.6k` labels. */
-export function formatTokens(tokens: number): string {
-  if (!Number.isFinite(tokens) || tokens <= 0) return '0';
-  if (tokens < 1000) return String(Math.round(tokens));
-  const thousands = Math.round(tokens / 100) / 10;
-  return `${thousands}k`;
-}
 
 /** A recorded response plus the text the user sees and exports (their edit, or the kept text). */
 export interface CaptureNetworkSource {

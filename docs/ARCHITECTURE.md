@@ -30,7 +30,8 @@ Markdown package to paste. See the [product brief](./PRODUCT_BRIEF.md).
 - Calling an AI model or analysing content automatically; the user pastes the package themselves.
 - Capturing other apps, other browser tabs, or the whole screen.
 - Saving collected data between app runs (only the browser's cookies persist; see Data at rest).
-- macOS or Linux builds, browser extensions, and multi-tab browsing in the MVP.
+- macOS or Linux builds for the desktop app, browser extensions outside Chrome and Edge, and
+  multi-tab browsing in the MVP.
 
 ## Technology
 
@@ -39,7 +40,9 @@ electron-vite builds it and electron-builder packages an NSIS installer for Wind
 handoff's Tauri and WebView2 plan was replaced after the feasibility check; see
 [ADR 0001](./decisions/0001-stack-selection.md). The feasibility spike proved the network capture
 path, response bodies, DOM extraction, and isolation; network recording now uses that path
-([browser capture](./_systems/browser-capture.md)).
+([browser capture](./_systems/browser-capture.md)). A Manifest V3 extension in
+`apps/extension/` for Chrome and Edge reuses the same pure context logic from
+`packages/context-core/`; see [Extension](#extension-chrome-and-edge).
 
 ## System context
 
@@ -110,6 +113,40 @@ flowchart TB
 
 Details: [app shell](./_systems/app-shell.md), [browser](./_systems/browser.md).
 
+## Extension (Chrome and Edge)
+
+The optional Manifest V3 extension in `apps/extension/` captures the active tab in Chrome or
+Edge. It shares `packages/context-core/` with the desktop app and has no Node, Electron, or
+server component.
+
+```mermaid
+flowchart LR
+  user([User]) -->|clicks Capture Page| popup[Popup]
+  popup -->|typed messages| worker[Background service worker]
+  worker -->|activeTab and scripting| content[Content script in active tab]
+  content -->|extractPage with image metadata| walker[Shared DOM walker]
+  walker -->|plain data| content
+  content -->|raw extraction| worker
+  worker -->|sanitize, redact, compact| core[context-core]
+  core -->|capture: raw Markdown, compact text, warnings| popup
+  popup -->|last capture for the same URL| session[(chrome.storage.session)]
+  popup -->|Copy Context on click| clip[(Clipboard)]
+```
+
+| Part | Rule |
+|---|---|
+| Permissions | Only `activeTab`, `scripting`, and `storage`; no host permissions, no remote code, and no network calls. |
+| Capture trigger | Only when the user clicks **Capture Page** in the popup; the content script reads the visible DOM once and returns plain data. |
+| Content script | Reads rendered page text, lists, tables, links, code, and visible image metadata; skips hidden elements, page chrome, ads, scripts, styles, and form controls; never changes the page or executes page code. |
+| Background service worker | Reads the active tab, injects `content.js`, sends the extraction message, rejects changed URLs, then sanitizes, redacts, and compacts using the shared core. |
+| Popup | Shows title, URL/domain, status, editable compact preview, character and token counts, warnings, and **Copy Context**. Raw detailed extraction stays separate. |
+| Session storage | Holds only the last capture for the same URL in `chrome.storage.session`, which is cleared when the browser closes. |
+
+The desktop isolated-world script and the extension content script run the same DOM walker.
+Desktop keeps `includeImages: false, cleanChrome: false` so its existing page output stays the
+same; the extension enables image metadata and page-chrome cleanup. Install steps, formatting
+rules, limits, and limitations live in [EXTENSION.md](./EXTENSION.md).
+
 ## Components
 
 | Component | Runs in | Responsibility | System doc |
@@ -125,6 +162,8 @@ Details: [app shell](./_systems/app-shell.md), [browser](./_systems/browser.md).
 | Network store | Renderer | Mirror of the recorder state, with the user's edits to kept text | [browser-capture](./_systems/browser-capture.md) |
 | Context review | Renderer | Unified item list, include and exclude, notes, export mode, edited package | [context-package](./_systems/context-package.md) |
 | Package builder | Renderer | Detailed and compact Markdown, provenance, redaction, email hiding, privacy report | [context-package](./_systems/context-package.md) |
+| Shared context core | Desktop and extension processes | DOM walker, extraction validation, redaction, Markdown rendering, section-based compaction, token estimate | [page-content](./_systems/page-content.md), [EXTENSION](./EXTENSION.md) |
+| Extension | Chrome/Edge service worker, content script, popup | Active-tab capture on click, local compact preview, warnings, clipboard copy, session-only restore | [EXTENSION](./EXTENSION.md) |
 | UI shell and design system | Renderer | Sidebar, toolbars, controls, light and dark themes | [ui-design](./_systems/ui-design.md) |
 
 ## Data flow
@@ -172,6 +211,7 @@ flowchart LR
 | Images being read by Windows OCR | A private temporary folder | Deleted after each job |
 | Browser cookies and site storage | The browser tab views' persistent session in the app's user data | Until the user clears them (a clear action is planned) |
 | Saved packages | Where the user saves them | The user's files |
+| Extension last capture (raw Markdown and compact text) | `chrome.storage.session` in browser memory | Until the tab URL changes, a new capture replaces the capture, or the browser closes |
 
 ## Security and privacy
 
@@ -181,7 +221,8 @@ The rules in [PRIVACY.md](./PRIVACY.md) map onto the design like this:
   records; network recording has an explicit start and stop and a visible indicator in the toolbar
   button and sidebar footer.
 - **Active tab only:** one native browser view is visible, popups open in new in-app tabs, and only
-  the active tab is read.
+  the active tab is read. The extension reads only the active Chrome/Edge tab after the user
+  clicks **Capture Page**, and refuses browser internal pages and non-http(s) schemes.
 - **Secrets never exported:** page text is redacted in main at extraction; the package builder
   redacts every source at export, and edited text again on copy and save; links lose their
   query strings.

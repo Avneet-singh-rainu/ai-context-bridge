@@ -1,9 +1,18 @@
 # Page content
 
 Facts about **Extract page text** that stay true after issue-7 closes. Main-process code lives in
-`src/main/browser/` (`page-script.ts`, `page-extract.ts`, `page-result.ts`); shared rules live in
-`src/shared/page-content.ts` and `src/shared/redact.ts`; the review lives in
-`src/renderer/src/features/context/`.
+`src/main/browser/` (`page-script.ts`, `page-extract.ts`, `page-result.ts`); shared pure rules
+live in `packages/context-core/src/` (`extract.js` DOM walker, `page-content.ts`, `validation.ts`,
+`redact.ts`, `page-result.ts`, `page-capture.ts`, `compact-ai.ts`, `token-estimator.ts`).
+`src/shared/page-content.ts`, `src/shared/redact.ts`, `src/main/browser/page-result.ts`, and
+`src/renderer/src/features/export/compact-ai.ts` are thin compatibility re-exports. The review
+lives in `src/renderer/src/features/context/`.
+
+`extractPage` is self-contained so `Function#toString()` can inject it into the desktop isolated
+world. Desktop passes `{ includeImages: false, cleanChrome: false }`, which keeps the existing
+desktop output unchanged. The Chrome/Edge extension content script passes
+`{ includeImages: true, cleanChrome: true }`; see [EXTENSION.md](../EXTENSION.md) for image
+metadata, ordered lists, and section-based compact preview output.
 
 ## Flow
 

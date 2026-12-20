@@ -12,6 +12,8 @@ Task tracking uses the free [GitHub Projects kanban board](https://github.com/us
 - Read screenshot text on this PC with Windows OCR. You can edit that text for each screenshot.
 - Browse pages in a built-in Electron browser and extract page content.
 - Review included context, hide emails, and copy or save one Markdown package.
+- Use the Chrome/Edge extension to capture the visible content of the active tab and copy a local
+  compact context preview.
 
 Network capture is designed but not built yet.
 
@@ -52,12 +54,29 @@ npm run dist
 
 This creates an NSIS installer in `dist/`.
 
+## Chrome and Edge extension (optional)
+
+The Manifest V3 extension lives in `apps/extension/` and uses the shared core in
+`packages/context-core/`.
+
+```powershell
+npm run build:extension
+```
+
+Then open `chrome://extensions` or `edge://extensions`, turn on **Developer mode**, click **Load
+unpacked**, and select `apps/extension/dist/`. Open a web page, click the extension icon, and use
+**Capture Page** then **Copy Context**. Step-by-step Chrome and Edge instructions, permissions,
+and privacy notes are in [docs/EXTENSION.md](./docs/EXTENSION.md).
+
 ## Other commands
 
 | Command | What it does |
 |---|---|
-| `npm run build` | Type-checks and builds the app into `out/` |
-| `npm run preview` | Runs the built app |
+| `npm run build` | Type-checks and builds the desktop app into `out/` |
+| `npm run build:extension` | Builds the unpacked extension into `apps/extension/dist/` |
+| `npm run build:all` | Builds the desktop app and the extension |
+| `npm run verify` | Builds both, runs lint, then runs all tests |
+| `npm run preview` | Runs the built desktop app |
 | `npm run check` | Runs lint and format checks |
 | `npm test` | Runs unit tests |
 | `npm run dist` | Builds a Windows NSIS installer into `dist/` |
@@ -65,10 +84,12 @@ This creates an NSIS installer in `dist/`.
 ## Repository layout
 
 ```text
-docs/                  Product, architecture, privacy, and development documentation
+docs/                  Product, architecture, privacy, extension, and development documentation
   decisions/           Architecture decision records
-scripts/               Repository maintenance scripts, such as the docs task-index builder
+scripts/               Repository maintenance and build scripts, such as the docs task-index builder
 spikes/                Throwaway feasibility prototypes, not application code
+packages/context-core/ Shared pure extraction, validation, redaction, compaction, and token helpers
+apps/extension/        Manifest V3 Chrome/Edge extension (popup, service worker, content script)
 src/main/              Electron main process: window and IPC handlers
 src/preload/           Preload bridge, exposed to the UI as window.bridge
 src/renderer/          React + TypeScript UI: index.html and src/
@@ -93,6 +114,7 @@ tests/                 Unit and integration tests
 
 - [Development setup](./docs/DEVELOPMENT.md)
 - [Architecture](./docs/ARCHITECTURE.md)
+- [Chrome and Edge extension](./docs/EXTENSION.md)
 - [Task index](./docs/README.md)
 - [Context package](./docs/_systems/context-package.md)
 - [OCR](./docs/_systems/ocr.md)
