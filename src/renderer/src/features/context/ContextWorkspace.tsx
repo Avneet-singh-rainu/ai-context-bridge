@@ -30,6 +30,7 @@ interface Notice {
 const MODES: { mode: ExportMode; label: string }[] = [
   { mode: 'detailed', label: 'Detailed' },
   { mode: 'compact', label: 'Compact' },
+  { mode: 'compact-ai', label: 'Compact AI' },
 ];
 
 /** The "- Created:" line changes every minute; ignore it when checking for real changes. */

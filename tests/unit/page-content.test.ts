@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPageExtract, sanitizeExtraction } from '../../src/main/browser/page-result';
+import { EXTRACT_SCRIPT } from '../../src/main/browser/page-script';
 import { blocksToMarkdown, PAGE_LIMITS, type PageBlock } from '../../src/shared/page-content';
 
 describe('blocksToMarkdown', () => {
@@ -29,6 +30,12 @@ describe('blocksToMarkdown', () => {
     expect(result).toMatchObject({ truncated: false, headings: 1, tables: 1 });
   });
 
+  it('renders a pre block with its language identifier when present', () => {
+    expect(blocksToMarkdown([{ type: 'pre', text: 'const x = 1;', language: 'ts' }]).markdown).toBe(
+      '```ts\nconst x = 1;\n```',
+    );
+  });
+
   it('stops at a block boundary when the size limit is reached', () => {
     const paragraph = 'x'.repeat(30_000);
     const result = blocksToMarkdown([
@@ -40,7 +47,27 @@ describe('blocksToMarkdown', () => {
   });
 });
 
+describe('EXTRACT_SCRIPT', () => {
+  it('is valid JavaScript after bundling the raw script string', () => {
+    expect(() => new Function(EXTRACT_SCRIPT)).not.toThrow();
+  });
+});
+
 describe('sanitizeExtraction', () => {
+  it('keeps a safe code-block language identifier', () => {
+    const result = sanitizeExtraction({
+      title: 'Code',
+      blocks: [
+        { type: 'pre', text: 'const x = 1;', language: 'ts' },
+        { type: 'pre', text: 'bad', language: 'not a language' },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.blocks[0]).toMatchObject({ type: 'pre', language: 'ts' });
+    expect(result.blocks[1]).not.toHaveProperty('language');
+  });
+
   it('rejects a result that is not an object with blocks', () => {
     expect(sanitizeExtraction(null)).toMatchObject({ ok: false });
     expect(sanitizeExtraction({ title: 'x' })).toMatchObject({ ok: false });

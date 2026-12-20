@@ -20,7 +20,6 @@ import {
 import { type FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PageSecurity } from '../../../../shared/address';
 import { useViewNavigation } from '../../components/ViewSwitcher';
-import { AiTab } from '../capture/AiTab';
 import { CapturePanel } from '../capture/CapturePanel';
 import { useCapture } from '../capture/CaptureProvider';
 import { networkBytes } from '../capture/capture-package';
@@ -92,15 +91,7 @@ export function BrowserWorkspace() {
   const { available, state, navigate, command, newTab, closeTab, selectTab } = useBrowser();
   const recorder = useNetwork();
   const { network } = recorder;
-  const {
-    aiTabActive,
-    openAiTab,
-    showSiteTab,
-    captureKey,
-    beginCapture,
-    sendCaptureToAi,
-    canSendCapture,
-  } = useCapture();
+  const { captureKey, capturePreviewUrl, beginCapture } = useCapture();
   const { screenshots } = useScreenshots();
   const { pages } = usePageContent();
   const { setActiveView } = useViewNavigation();
@@ -117,7 +108,8 @@ export function BrowserWorkspace() {
   const [savedOpen, setSavedOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const hidePage = aiTabActive || !state.hasPage || !available;
+  // Hide the native page only once the frozen frame is ready, so capture always runs visible.
+  const hidePage = (captureOpen && capturePreviewUrl !== null) || !state.hasPage || !available;
   useBrowserViewBounds(viewportRef, hidePage);
 
   const showToast = useCallback((text: string) => {
@@ -145,13 +137,12 @@ export function BrowserWorkspace() {
 
   // Opening the capture panel and landing on a new page starts a fresh capture for that page.
   useEffect(() => {
-    if (!captureOpen || aiTabActive) return;
+    if (!captureOpen) return;
     if (!state.hasPage || state.isLoading) return;
     const key = `${state.activeTabId}|${state.url}`;
     if (captureKey !== key) void beginCapture();
   }, [
     captureOpen,
-    aiTabActive,
     state.hasPage,
     state.isLoading,
     state.activeTabId,
@@ -167,7 +158,7 @@ export function BrowserWorkspace() {
       setAddressError(error);
       return;
     }
-    showSiteTab();
+    setCaptureOpen(false);
     setEditing(false);
     inputRef.current?.blur();
   };
@@ -178,7 +169,6 @@ export function BrowserWorkspace() {
   };
 
   const openCapture = () => {
-    showSiteTab();
     setSavedOpen(false);
     setCaptureOpen(true);
     void beginCapture();
@@ -197,17 +187,10 @@ export function BrowserWorkspace() {
     setCaptureOpen(false);
   };
 
-  const sendFromBar = async () => {
-    if (!canSendCapture) return;
-    const copied = await sendCaptureToAi();
-    showToast(copied ? 'Capture sent to the ChatGPT tab' : 'Capture attached to the ChatGPT tab');
-    setCaptureOpen(false);
-  };
-
   const endpoints = network.entries.length;
   const canCapture = state.hasPage && !state.isLoading;
-  const idle = (state.hasPage || aiTabActive) && !focused && !editing;
-  const security = aiTabActive ? SECURITY.secure : SECURITY[state.security];
+  const idle = state.hasPage && !focused && !editing;
+  const security = SECURITY[state.security];
   const notice = addressError
     ? { kind: 'error' as const, text: addressError }
     : (state.notice ?? null);
@@ -218,7 +201,7 @@ export function BrowserWorkspace() {
   const savedCount = screenshots.length + pages.length + endpoints;
 
   const renderTab = (tab: (typeof state.tabs)[number], index: number) => {
-    const active = tab.id === state.activeTabId && !aiTabActive;
+    const active = tab.id === state.activeTabId;
     const label = tab.title || 'New tab';
     return (
       <div className={active ? 'browser-tab is-active' : 'browser-tab'} key={tab.id}>
@@ -231,11 +214,14 @@ export function BrowserWorkspace() {
           data-tab-id={tab.id}
           title={`${index + 1}: ${label}${tab.url ? ` - ${tab.url}` : ''}`}
           onClick={() => {
+            setCaptureOpen(false);
             selectTab(tab.id);
-            showSiteTab();
           }}
           onAuxClick={(event) => {
-            if (event.button === 1) closeTab(tab.id);
+            if (event.button === 1) {
+              setCaptureOpen(false);
+              closeTab(tab.id);
+            }
           }}
         >
           {tab.isLoading ? (
@@ -253,7 +239,10 @@ export function BrowserWorkspace() {
           className="tab-close"
           aria-label={`Close tab ${index + 1}: ${label}`}
           title="Close tab"
-          onClick={() => closeTab(tab.id)}
+          onClick={() => {
+            setCaptureOpen(false);
+            closeTab(tab.id);
+          }}
         >
           <X size={11} aria-hidden="true" />
         </button>
@@ -273,7 +262,7 @@ export function BrowserWorkspace() {
               aria-label="New tab"
               title="New tab"
               onClick={() => {
-                showSiteTab();
+                setCaptureOpen(false);
                 newTab();
               }}
             >
@@ -296,7 +285,6 @@ export function BrowserWorkspace() {
               }}
               onFocus={(event) => {
                 setFocused(true);
-                if (aiTabActive) setDraft('');
                 const input = event.currentTarget;
                 requestAnimationFrame(() => input.select());
               }}
@@ -308,29 +296,14 @@ export function BrowserWorkspace() {
             {idle ? (
               <span className="address-display" aria-hidden="true">
                 <security.Icon size={13} strokeWidth={2} data-security={security.label} />
-                <span>{aiTabActive ? 'chatgpt.com' : hostOf(state.url)}</span>
+                <span>{hostOf(state.url)}</span>
               </span>
             ) : (
               <Search size={14} className="address-icon" aria-hidden="true" />
             )}
           </form>
 
-          <div className="ai-tab-wrap">
-            <button
-              type="button"
-              className={aiTabActive ? 'pinned-tab is-active' : 'pinned-tab'}
-              aria-pressed={aiTabActive}
-              title="ChatGPT tab - attach captures here, then send"
-              onClick={() => {
-                openAiTab();
-                setCaptureOpen(false);
-              }}
-            >
-              <span className="ai-fav" aria-hidden="true" />
-              ChatGPT
-            </button>
-            <span className="ai-badge">AI</span>
-          </div>
+          <span aria-hidden="true" />
         </div>
 
         <div className="browser-row browser-nav-row">
@@ -340,8 +313,11 @@ export function BrowserWorkspace() {
               className="icon-btn"
               aria-label="Back"
               title="Back"
-              disabled={!state.canGoBack || aiTabActive}
-              onClick={() => command('back')}
+              disabled={!state.canGoBack}
+              onClick={() => {
+                setCaptureOpen(false);
+                command('back');
+              }}
             >
               <ChevronLeft size={18} strokeWidth={2} />
             </button>
@@ -350,8 +326,11 @@ export function BrowserWorkspace() {
               className="icon-btn"
               aria-label="Forward"
               title="Forward"
-              disabled={!state.canGoForward || aiTabActive}
-              onClick={() => command('forward')}
+              disabled={!state.canGoForward}
+              onClick={() => {
+                setCaptureOpen(false);
+                command('forward');
+              }}
             >
               <ChevronRight size={18} strokeWidth={2} />
             </button>
@@ -360,8 +339,11 @@ export function BrowserWorkspace() {
               className="icon-btn"
               aria-label={state.isLoading ? 'Stop' : 'Reload'}
               title={state.isLoading ? 'Stop' : 'Reload'}
-              disabled={!state.hasPage || aiTabActive}
-              onClick={() => command(state.isLoading ? 'stop' : 'reload')}
+              disabled={!state.hasPage}
+              onClick={() => {
+                setCaptureOpen(false);
+                command(state.isLoading ? 'stop' : 'reload');
+              }}
             >
               {state.isLoading ? <X size={16} /> : <RotateCw size={16} />}
             </button>
@@ -370,15 +352,13 @@ export function BrowserWorkspace() {
           <span className="nav-sep" aria-hidden="true" />
 
           <div className="capture-wrap">
-            <div
-              className={captureOpen && !aiTabActive ? 'capture-split is-open' : 'capture-split'}
-            >
+            <div className={captureOpen ? 'capture-split is-open' : 'capture-split'}>
               <button
                 type="button"
                 className="capture-main"
                 disabled={!canCapture}
-                title="Capture this page for AI"
-                onClick={openCapture}
+                title={captureOpen ? 'Fold capture panel' : 'Capture this page for AI'}
+                onClick={toggleCapturePanel}
               >
                 <Camera size={15} strokeWidth={2} aria-hidden="true" />
                 Capture
@@ -387,7 +367,7 @@ export function BrowserWorkspace() {
                 type="button"
                 className="capture-chev"
                 aria-label="Capture options"
-                aria-expanded={captureOpen && !aiTabActive}
+                aria-expanded={captureOpen}
                 title="Capture options"
                 disabled={!canCapture}
                 onClick={toggleCapturePanel}
@@ -397,7 +377,7 @@ export function BrowserWorkspace() {
             </div>
           </div>
 
-          {network.recording ? (
+          {network.recording && (
             <span className="rec-pill" role="status">
               <span className="rec-dot" aria-hidden="true" />
               <span>
@@ -408,20 +388,6 @@ export function BrowserWorkspace() {
                 Stop
               </button>
             </span>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-secondary send-nav"
-              disabled={!canSendCapture || aiTabActive}
-              title={
-                canSendCapture
-                  ? 'Copy the capture package and attach it in the ChatGPT tab'
-                  : 'Open Capture first'
-              }
-              onClick={() => void sendFromBar()}
-            >
-              Send to AI tab
-            </button>
           )}
 
           <span className="nav-spacer" />
@@ -481,47 +447,39 @@ export function BrowserWorkspace() {
         </div>
       )}
 
-      {captureOpen && !aiTabActive && (
-        <CapturePanel onToast={showToast} onSent={() => setCaptureOpen(false)} />
-      )}
-
       <div className="browser-stage">
         <div ref={viewportRef} className="browser-viewport">
-          {aiTabActive ? (
-            <AiTab onToast={showToast} />
-          ) : (
-            <>
-              {!state.hasPage && (
-                <div className="browser-start">
-                  <span className="icon-tile">
-                    <Compass size={30} strokeWidth={1.6} aria-hidden="true" />
-                  </span>
-                  <h2>{available ? 'Browse the web' : 'The browser needs the desktop app'}</h2>
-                  <p>
-                    Type an address or search with DuckDuckGo. Pages open as tabs in their own
-                    session, separate from the app. Capture the page, or send saved items, to the AI
-                    tab as text for ChatGPT.
-                  </p>
-                  {available && (
-                    <div className="suggestions">
-                      {SUGGESTIONS.map((host) => (
-                        <button
-                          key={host}
-                          type="button"
-                          className="suggestion"
-                          onClick={() => void go(host)}
-                        >
-                          <Compass size={13} aria-hidden="true" />
-                          {host}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+          {captureOpen && capturePreviewUrl && (
+            <img className="capture-freeze" src={capturePreviewUrl} alt="" aria-hidden="true" />
+          )}
+          {!state.hasPage && (
+            <div className="browser-start">
+              <span className="icon-tile">
+                <Compass size={30} strokeWidth={1.6} aria-hidden="true" />
+              </span>
+              <h2>{available ? 'Browse the web' : 'The browser needs the desktop app'}</h2>
+              <p>
+                Type an address or search with DuckDuckGo. Pages open as tabs in their own session,
+                separate from the app. Capture the page as text and paste it into ChatGPT.
+              </p>
+              {available && (
+                <div className="suggestions">
+                  {SUGGESTIONS.map((host) => (
+                    <button
+                      key={host}
+                      type="button"
+                      className="suggestion"
+                      onClick={() => void go(host)}
+                    >
+                      <Compass size={13} aria-hidden="true" />
+                      {host}
+                    </button>
+                  ))}
                 </div>
               )}
-              <BrowserLoginPrompt />
-            </>
+            </div>
           )}
+          <BrowserLoginPrompt />
         </div>
 
         {savedOpen && (
@@ -532,10 +490,12 @@ export function BrowserWorkspace() {
               setActiveView('context');
             }}
             onToast={showToast}
-            onSent={() => setSavedOpen(false)}
           />
         )}
       </div>
+
+      {/* Overlay on the frozen page frame so the native page bounds never change. */}
+      {captureOpen && <CapturePanel onToast={showToast} />}
 
       {toast && (
         <div className="browser-toast" role="status">

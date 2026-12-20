@@ -2369,9 +2369,12 @@ button {
 
 /* Capture panel: in flow above the page, so the native page view makes room for it. */
 .capture-panel {
-  align-self: flex-start;
+  position: absolute;
+  top: 96px;
+  left: clamp(12px, 6vw, 72px);
+  z-index: 20;
   width: min(356px, calc(100% - 24px));
-  margin: 10px 12px 10px clamp(12px, 9vw, 112px);
+  margin: 0;
   padding: 12px;
   border: 0.5px solid var(--separator);
   border-radius: 14px;
@@ -2604,6 +2607,17 @@ button {
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+
+.capture-freeze {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
 }
 
 .browser-stage .browser-viewport {

@@ -38,6 +38,46 @@ export const EXTRACT_SCRIPT = String.raw`(function () {
 
   function clean(text) { return String(text || '').replace(/[\s ]+/g, ' ').trim(); }
 
+  function safeLink(node) {
+    try {
+      var rawHref = String(node.href || '');
+      if (!/^https?:\/\//i.test(rawHref)) return '';
+      var linkUrl = new URL(rawHref);
+      linkUrl.search = '';
+      linkUrl.hash = '';
+      linkUrl.username = '';
+      linkUrl.password = '';
+      return linkUrl.href.replace(/\)/g, '%29');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function anchorMarkdown(node, text) {
+    var href = safeLink(node);
+    if (!href || !text) return '';
+    return '[' + text.replace(/\\/g, '\\\\').replace(/\]/g, '\\]') + '](' + href + ')';
+  }
+
+  // Inline text for headings and table cells, where links are kept as Markdown links.
+  function inlineText(node) {
+    var out = '';
+    for (var child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 3) { out += child.data; continue; }
+      if (child.nodeType !== 1) continue;
+      var tag = child.tagName.toUpperCase();
+      if (SKIP[tag]) continue;
+      if (isHidden(child, getComputedStyle(child))) continue;
+      if (tag === 'BR') { out += ' '; continue; }
+      if (tag === 'A') {
+        var linkMd = anchorMarkdown(child, clean(child.innerText));
+        if (linkMd) { out += linkMd; continue; }
+      }
+      out += inlineText(child);
+    }
+    return clean(out);
+  }
+
   function push(block, size) {
     if (blocks.length >= MAX_BLOCKS || chars + size > MAX_CHARS) { truncated = true; return; }
     blocks.push(block);
@@ -94,7 +134,7 @@ export const EXTRACT_SCRIPT = String.raw`(function () {
       var cells = [];
       var hasText = false;
       for (var c = 0; c < row.cells.length && c < MAX_COLS; c++) {
-        var cell = clean(row.cells[c].innerText).slice(0, MAX_CELL);
+        var cell = inlineText(row.cells[c]).slice(0, MAX_CELL);
         if (cell) hasText = true;
         cells.push(cell);
         size += cell.length + 3;
@@ -102,7 +142,7 @@ export const EXTRACT_SCRIPT = String.raw`(function () {
       if (hasText) rows.push(cells);
     }
     if (table.rows.length > MAX_ROWS) truncated = true;
-    var caption = table.caption ? clean(table.caption.innerText).slice(0, MAX_CELL) : '';
+    var caption = table.caption ? inlineText(table.caption).slice(0, MAX_CELL) : '';
     return { block: { type: 'table', rows: rows, caption: caption }, size: size + 8 };
   }
 
@@ -120,7 +160,7 @@ export const EXTRACT_SCRIPT = String.raw`(function () {
       var heading = /^H([1-6])$/.exec(tag);
       if (heading) {
         flush();
-        var title = clean(node.innerText);
+        var title = inlineText(node);
         if (title) push({ type: 'heading', level: Number(heading[1]), text: title }, title.length + 8);
         continue;
       }
@@ -134,8 +174,22 @@ export const EXTRACT_SCRIPT = String.raw`(function () {
       if (tag === 'PRE') {
         flush();
         var code = String(node.innerText || '').replace(/\s+$/, '');
-        if (code.trim()) push({ type: 'pre', text: code }, code.length + 8);
+        if (code.trim()) {
+          var codeEl = node.querySelector ? node.querySelector('code') : null;
+          var classes = String((codeEl && codeEl.className) || '') + ' ' + String(node.className || '');
+          var langMatch = /(?:^|\s)(?:language|lang)-([A-Za-z0-9_+#.-]+)/.exec(classes);
+          var preBlock = { type: 'pre', text: code };
+          if (langMatch) preBlock.language = langMatch[1];
+          push(preBlock, code.length + 8);
+        }
         continue;
+      }
+      if (tag === 'A') {
+        var linkMd = anchorMarkdown(node, clean(node.innerText));
+        if (linkMd) {
+          buffer += linkMd;
+          continue;
+        }
       }
       if (tag === 'BR') { flush(); continue; }
       if (tag === 'UL' || tag === 'OL') {

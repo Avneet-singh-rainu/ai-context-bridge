@@ -41,6 +41,8 @@ interface CaptureRecord {
   status: CaptureStatus;
   screenshotId: string | null;
   pageId: string | null;
+  /** Data URL of the captured page frame, shown frozen behind the panel while capturing. */
+  previewUrl: string | null;
   shotError: string | null;
   pageError: string | null;
   error: string | null;
@@ -69,8 +71,18 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+function pngDataUrl(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
+  }
+  return `data:image/png;base64,${btoa(binary)}`;
+}
+
 interface CaptureContextValue {
   // AI tab
+  capturePreviewUrl: string | null;
   aiTabActive: boolean;
   openAiTab: () => void;
   showSiteTab: () => void;
@@ -173,6 +185,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
         status: 'capturing',
         screenshotId: null,
         pageId: null,
+        previewUrl: null,
         shotError: null,
         pageError: null,
         error: null,
@@ -182,8 +195,18 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
         const response = await api
           .browserCapture()
           .catch((): CaptureResponse => ({ ok: false, error: 'The page could not be captured.' }));
-        if (!response.ok) return { screenshotId: null as string | null, error: response.error };
+        if (!response.ok) {
+          return {
+            screenshotId: null as string | null,
+            previewUrl: null as string | null,
+            error: response.error,
+          };
+        }
         const { source } = response;
+        const previewUrl = pngDataUrl(response.bytes);
+        setCapture((current) =>
+          current && current.key === key ? { ...current, previewUrl } : current,
+        );
         const fileName = captureFileName(source.url, new Date(source.capturedAt));
         const file = new File([new Uint8Array(response.bytes)], fileName, {
           type: 'image/png',
@@ -195,11 +218,11 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
           const error = result
             ? (result.rejected[0]?.reason ?? 'The capture was not added.')
             : 'Another import is running. Try again in a moment.';
-          return { screenshotId: null, error };
+          return { screenshotId: null, previewUrl, error };
         }
         // OCR runs in the background; the panel shows "reading text" until it finishes.
         void recognizeOne(added.id);
-        return { screenshotId: added.id, error: null };
+        return { screenshotId: added.id, previewUrl, error: null };
       })();
 
       const pageFlow = (async () => {
@@ -435,6 +458,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<CaptureContextValue>(
     () => ({
+      capturePreviewUrl: capture?.previewUrl ?? null,
       aiTabActive,
       openAiTab,
       showSiteTab,
@@ -471,6 +495,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       clearSavedContext,
     }),
     [
+      capture?.previewUrl,
       aiTabActive,
       openAiTab,
       showSiteTab,

@@ -20,13 +20,7 @@ import {
 import { useNetwork } from './NetworkProvider';
 
 /** The capture choices for the active page: text-only items, token estimates, and send buttons. */
-export function CapturePanel({
-  onToast,
-  onSent,
-}: {
-  onToast: (text: string) => void;
-  onSent: () => void;
-}) {
+export function CapturePanel({ onToast }: { onToast: (text: string) => void }) {
   const {
     captureStatus,
     captureError,
@@ -41,7 +35,6 @@ export function CapturePanel({
     captureText,
     canSendCapture,
     copyCapture,
-    sendCaptureToAi,
     recordError,
     reloadAndRecord,
   } = useCapture();
@@ -109,15 +102,9 @@ export function CapturePanel({
     const ok = await copyCapture();
     onToast(
       ok
-        ? 'Copied the capture to the clipboard'
+        ? 'Copied the capture text to the clipboard. Paste it into ChatGPT.'
         : 'Copy failed. Click inside the window and try again.',
     );
-  };
-
-  const sendToAi = async () => {
-    const copied = await sendCaptureToAi();
-    onToast(copied ? 'Capture sent to the ChatGPT tab' : 'Capture attached to the ChatGPT tab');
-    onSent();
   };
 
   return (
@@ -233,7 +220,7 @@ export function CapturePanel({
         <span className="cp-actions">
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-primary"
             disabled={!canSendCapture}
             title={
               canSendCapture
@@ -243,19 +230,6 @@ export function CapturePanel({
             onClick={() => void copyOnly()}
           >
             Copy only
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!canSendCapture}
-            title={
-              canSendCapture
-                ? 'Copy the package and attach it in the ChatGPT tab'
-                : 'Wait for the capture to finish'
-            }
-            onClick={() => void sendToAi()}
-          >
-            Send to AI tab
           </button>
         </span>
       </div>

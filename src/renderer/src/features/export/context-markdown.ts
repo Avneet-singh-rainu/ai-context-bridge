@@ -15,6 +15,7 @@ import {
 import type { ExportMode } from '../context/review-store';
 import { formatBytes } from '../screenshots/image-validation';
 import type { OcrEntry } from '../screenshots/ocr-store';
+import { compactAiFromMarkdown, compactHttpUrl } from './compact-ai';
 
 export type { PackageNetwork, PackagePage, PackageScreenshot } from '../context/context-model';
 
@@ -497,6 +498,123 @@ function renderCompact(prepared: Prepared, options: RenderOptions): string {
   return `${lines.join('\n')}\n`;
 }
 
+const collapseMetadata = (value: string) => value.replace(/[ \t\r\n\f\v]+/g, ' ').trim();
+
+/** One Compact AI source line, kept apart from the extracted content sections. */
+function compactSourceLine(fields: readonly (readonly [string, string])[]): string {
+  const parts = fields
+    .filter(([, value]) => value.trim() !== '')
+    .map(([key, value]) => `${key}: ${collapseMetadata(value)}`);
+  return `[Source] ${parts.join(' | ')}`;
+}
+
+/** Prefixes a compacted section with its bracket label, keeping code blocks separated. */
+function labeledCompactSection(label: string, text: string): string {
+  const trimmed = text.trim();
+  if (trimmed === '') return `[${label}]`;
+  return trimmed.startsWith('```') || trimmed.startsWith('~~~')
+    ? `[${label}]\n\n${trimmed}`
+    : `[${label}] ${trimmed}`;
+}
+
+function compactPageBlock(prep: PreparedPage, hide: boolean): string {
+  const { page } = prep;
+  const notes = pageNotes(prep, hide);
+  const fields: [string, string][] = [
+    ['Title', pageTitle(page)],
+    ['URL', compactHttpUrl(page.url)],
+    ['Captured', localDate(new Date(page.extractedAt))],
+  ];
+  if (notes.length > 0) fields.push(['Notes', notes.join('; ')]);
+
+  const chunks: string[] = [compactSourceLine(fields)];
+  if (prep.selection.trim() !== '') {
+    const selection = compactAiFromMarkdown(prep.selection).text.trim();
+    if (selection !== '') chunks.push(labeledCompactSection('Selected text', selection));
+  }
+  if (prep.markdown.trim() !== '') {
+    const content = compactAiFromMarkdown(prep.markdown).text.trim();
+    if (content !== '') chunks.push(content);
+  } else if (page.originalMarkdown.trim() !== '') {
+    chunks.push('Page content: removed by the user.');
+  } else {
+    chunks.push('Page content: no text found.');
+  }
+  return chunks.join('\n\n');
+}
+
+function compactShotSource(shot: PackageScreenshot): string {
+  if (!shot.ocr || shot.ocr.status === 'running') return 'not extracted';
+  if (shot.ocr.status === 'failed') return 'extraction failed';
+  return textSource(shot.ocr);
+}
+
+function compactShotBlock(prep: PreparedShot, hide: boolean): string {
+  const { shot } = prep;
+  const state = textState(shot.ocr);
+  const fields: [string, string][] = [
+    ['Title', shot.fileName],
+    ['Image', `${shot.width} x ${shot.height} ${FORMAT_LABELS[shot.format]}`],
+    ['Text', compactShotSource(shot)],
+  ];
+  if (shot.source) {
+    fields.push(['Source page', sourcePage(shot.source)]);
+    fields.push(['Captured', localDate(new Date(shot.source.capturedAt))]);
+  }
+  const notes = cleanupNotes(prep, hide);
+  if (notes.length > 0) fields.push(['Notes', notes.join('; ')]);
+
+  const chunks: string[] = [compactSourceLine(fields)];
+  if (state === 'text') {
+    const content = compactAiFromMarkdown(prep.text).text.trim();
+    if (content !== '') chunks.push(labeledCompactSection('Screenshot text', content));
+  } else {
+    chunks.push(labeledCompactSection('Screenshot text', COMPACT_TEXT[state] ?? 'No text found.'));
+  }
+  return chunks.join('\n\n');
+}
+
+function compactNetworkBlock(prep: PreparedNetwork, hide: boolean): string {
+  const entry = prep.network;
+  const at = new Date(entry.lastAt);
+  const notes = networkNotes(prep, hide);
+  const fromPage = compactHttpUrl(entry.pageUrl);
+  const fields: [string, string][] = [
+    ['Request', networkTitle(entry)],
+    ['Status', `${entry.status}, ${entry.mimeType}`],
+    ['Captured', fromPage ? `${localDate(at)} from ${fromPage}` : localDate(at)],
+  ];
+  if (entry.calls > 1) fields.push(['Calls', `${entry.calls} (merged)`]);
+  if (entry.queryKeys.length > 0) fields.push(['Query keys', entry.queryKeys.join(', ')]);
+  if (notes.length > 0) fields.push(['Notes', notes.join('; ')]);
+
+  let content: string;
+  if (entry.kind === 'none') {
+    content = labeledCompactSection(
+      'Response data',
+      `Body not kept: ${entry.note ?? 'not available.'}`,
+    );
+  } else if (prep.text.trim() === '') {
+    content = labeledCompactSection('Response data', 'Response data: removed by the user.');
+  } else {
+    content = labeledCompactSection(
+      'Response data',
+      fenced(prep.text, entry.kind === 'json' ? 'json' : 'text'),
+    );
+  }
+  return `${compactSourceLine(fields)}\n\n${content}`;
+}
+
+function renderCompactAi(prepared: Prepared, options: RenderOptions): string {
+  const blocks: string[] = [];
+  for (const prep of prepared.shots) blocks.push(compactShotBlock(prep, options.hideEmails));
+  for (const prep of prepared.pages) blocks.push(compactPageBlock(prep, options.hideEmails));
+  for (const prep of prepared.network) {
+    blocks.push(compactNetworkBlock(prep, options.hideEmails));
+  }
+  return blocks.length === 0 ? '' : `${blocks.join('\n\n')}\n`;
+}
+
 /** Renders the package from the unified items and reports what the privacy clean-up did. */
 export function renderContextPackage(
   items: readonly ContextItem[],
@@ -539,9 +657,11 @@ export function renderContextPackage(
     return { markdown, privacy };
   }
   const markdown =
-    options.mode === 'compact'
-      ? renderCompact(prepared, options)
-      : renderDetailed(prepared, excluded, options);
+    options.mode === 'compact-ai'
+      ? renderCompactAi(prepared, options)
+      : options.mode === 'compact'
+        ? renderCompact(prepared, options)
+        : renderDetailed(prepared, excluded, options);
   return { markdown, privacy };
 }
 

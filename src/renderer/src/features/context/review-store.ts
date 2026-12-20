@@ -3,7 +3,7 @@
 
 import { isOptInId } from './context-model';
 
-export type ExportMode = 'detailed' | 'compact';
+export type ExportMode = 'detailed' | 'compact' | 'compact-ai';
 
 export interface ReviewState {
   /** Item ids left out of the package; anything not listed is included. */

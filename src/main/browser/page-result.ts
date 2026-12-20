@@ -70,8 +70,16 @@ export function sanitizeExtraction(raw: unknown): SanitizedExtraction {
     } else if (item.type === 'list-item') {
       const depth = Math.min(6, Math.max(0, Math.round(Number(item.depth) || 0)));
       blocks.push({ type: 'list-item', depth, text: text.text });
-    } else if (item.type === 'text' || item.type === 'pre') {
-      blocks.push({ type: item.type, text: text.text });
+    } else if (item.type === 'pre') {
+      const language =
+        typeof item.language === 'string' && /^[\w.+#-]{1,40}$/.test(item.language.trim())
+          ? item.language.trim()
+          : undefined;
+      blocks.push(
+        language ? { type: 'pre', text: text.text, language } : { type: 'pre', text: text.text },
+      );
+    } else if (item.type === 'text') {
+      blocks.push({ type: 'text', text: text.text });
     }
   }
 

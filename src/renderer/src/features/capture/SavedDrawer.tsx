@@ -36,25 +36,15 @@ export function SavedDrawer({
   onClose,
   onOpenContext,
   onToast,
-  onSent,
 }: {
   onClose: () => void;
   onOpenContext: () => void;
   onToast: (text: string) => void;
-  onSent: () => void;
 }) {
   const { screenshots, ocr } = useScreenshots();
   const { pages } = usePageContent();
   const { network, textOf } = useNetwork();
-  const {
-    sendScreenshotToAi,
-    sendPageToAi,
-    sendNetworkToAi,
-    sendAllScreenshotsToAi,
-    sendAllContextToAi,
-    clearSavedScreenshots,
-    clearSavedContext,
-  } = useCapture();
+  const { clearSavedScreenshots, clearSavedContext } = useCapture();
   const [tab, setTab] = useState<SavedTab>('screenshots');
 
   const contextCount = pages.length + network.entries.length;
@@ -77,7 +67,6 @@ export function SavedDrawer({
           thumbnail: shot.thumbnailUrl,
           title,
           meta: `${when ? `${when} · ` : ''}${shot.width} × ${shot.height} · ${tokensText}`,
-          send: () => sendScreenshotToAi(shot.id),
         };
       });
     }
@@ -87,7 +76,6 @@ export function SavedDrawer({
       thumbnail: null,
       title: page.extract.title.trim() || page.extract.url,
       meta: `${formatWhen(page.extract.extractedAt)} · ${page.markdown.length.toLocaleString()} characters · ~${formatTokens(pageTokens(page))} tokens`,
-      send: () => sendPageToAi(page.id),
     }));
     const networkRows = network.entries.map((entry) => ({
       id: `network:${entry.id}`,
@@ -95,37 +83,9 @@ export function SavedDrawer({
       thumbnail: null,
       title: `${entry.method} ${endpointShort(entry.endpoint)}`,
       meta: `${entry.status} · ${entry.calls} call${entry.calls === 1 ? '' : 's'} · ${formatBytes(entry.originalBytes)} · ~${formatTokens(approxTokens(textOf(entry)))} tokens`,
-      send: () => sendNetworkToAi(entry.id),
     }));
     return [...pageRows, ...networkRows];
-  }, [
-    network.entries,
-    ocr,
-    pages,
-    screenshots,
-    sendNetworkToAi,
-    sendPageToAi,
-    sendScreenshotToAi,
-    tab,
-    textOf,
-  ]);
-
-  const sendRow = async (send: () => Promise<boolean>) => {
-    const copied = await send();
-    onToast(copied ? 'Sent to the ChatGPT tab' : 'Attached to the ChatGPT tab');
-    onSent();
-  };
-
-  const sendAll = async () => {
-    const send = tab === 'screenshots' ? sendAllScreenshotsToAi : sendAllContextToAi;
-    const copied = await send();
-    onToast(
-      copied
-        ? 'Sent all saved items to the ChatGPT tab'
-        : 'Attached all saved items to the ChatGPT tab',
-    );
-    onSent();
-  };
+  }, [network.entries, ocr, pages, screenshots, tab, textOf]);
 
   const clearAll = () => {
     if (tab === 'screenshots') {
@@ -192,14 +152,6 @@ export function SavedDrawer({
                 <strong>{row.title}</strong>
                 <span>{row.meta}</span>
               </span>
-              <button
-                type="button"
-                className="sp-send"
-                title="Copy this item's text and attach it in the ChatGPT tab"
-                onClick={() => void sendRow(row.send)}
-              >
-                Send
-              </button>
             </div>
           ))
         )}
@@ -211,14 +163,6 @@ export function SavedDrawer({
       <div className="sp-foot">
         <button type="button" className="btn btn-secondary" disabled={empty} onClick={clearAll}>
           Clear all
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={empty}
-          onClick={() => void sendAll()}
-        >
-          Send all to AI tab
         </button>
       </div>
     </aside>

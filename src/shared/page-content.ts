@@ -6,7 +6,7 @@ export type PageBlock =
   | { type: 'heading'; level: number; text: string }
   | { type: 'text'; text: string }
   | { type: 'list-item'; depth: number; text: string }
-  | { type: 'pre'; text: string }
+  | { type: 'pre'; text: string; language?: string }
   | { type: 'table'; rows: string[][]; caption?: string };
 
 export type PageScope = 'main' | 'article' | 'body';
@@ -66,7 +66,7 @@ function blockToMarkdown(block: PageBlock): string {
     case 'list-item':
       return `${'  '.repeat(block.depth)}- ${block.text}`;
     case 'pre':
-      return `\`\`\`\n${block.text}\n\`\`\``;
+      return `\`\`\`${block.language ?? ''}\n${block.text}\n\`\`\``;
     case 'table':
       return block.rows.length > 0 ? tableToMarkdown(block.rows, block.caption) : '';
   }
