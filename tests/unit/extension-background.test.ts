@@ -103,7 +103,9 @@ describe('captureActiveTab', () => {
     expect(calls.queried).toBe(1);
 
     const { capture } = response;
-    expect(capture.page.url).toBe(pageUrl);
+    expect(capture.page.url).toBe('https://example.com/guide');
+    expect(capture.page.url).not.toContain('?');
+    expect(capture.page.url).not.toContain('#');
     expect(capture.page.title).toBe('Guide');
     expect(capture.page.extractedAt).toBe(now.toISOString());
     expect(capture.page.selection).toEqual('');
