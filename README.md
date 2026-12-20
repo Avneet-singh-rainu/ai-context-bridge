@@ -115,6 +115,7 @@ tests/                 Unit and integration tests
 - [Development setup](./docs/DEVELOPMENT.md)
 - [Architecture](./docs/ARCHITECTURE.md)
 - [Chrome and Edge extension](./docs/EXTENSION.md)
+- [Extension real-browser QA checklist](./docs/EXTENSION-QA.md)
 - [Browser extension privacy policy](./docs/PRIVACY.md)
 - [Task index](./docs/README.md)
 - [Context package](./docs/_systems/context-package.md)
