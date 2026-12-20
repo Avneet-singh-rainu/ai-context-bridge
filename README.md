@@ -25,7 +25,7 @@ Network capture is designed but not built yet.
 
 ```powershell
 git clone https://github.com/Avneet-singh-rainu/ai-context-bridge.git
-cd ai-context-bridge\ai-context-bridge
+cd ai-context-bridge
 npm install
 ```
 
